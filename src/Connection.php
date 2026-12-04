@@ -263,6 +263,48 @@ class Connection extends CommonDBTM
         }
         Html::closeForm();
         echo '</div></div>';
+
+        if ($ID > 0) {
+            $this->showAddedEntities($ID, $canedit);
+        }
         return true;
+    }
+
+    /** Entities this connection covers besides its own (hub §4 rule 3): list, add, remove. Ids only. */
+    private function showAddedEntities(int $ID, bool $canedit): void
+    {
+        global $DB;
+        echo "<div class='card mt-3'><div class='card-body'>";
+        echo '<h4 class="h5">' . __s('Added entities', 'sophosinfo') . '</h4>';
+        echo '<p class="form-text">' . __s('Computers in these entities are matched with this tenant\'s endpoints too, besides the owner entity (and its children when ticked above).', 'sophosinfo') . '</p>';
+        $rows = iterator_to_array($DB->request(['FROM' => self::ENTITIES_TABLE, 'WHERE' => ['connections_id' => $ID]]), false);
+        if ($rows === []) {
+            echo '<p class="text-muted">' . __s('None.', 'sophosinfo') . '</p>';
+        } else {
+            echo '<table class="table table-sm"><tbody>';
+            foreach ($rows as $r) {
+                echo '<tr><td>' . htmlescape(\Dropdown::getDropdownName('glpi_entities', (int) $r['entities_id']))
+                    . ((int) $r['is_recursive'] === 1 ? ' ' . __s('(and children)', 'sophosinfo') : '') . '</td><td class="text-end">';
+                if ($canedit) {
+                    echo '<form method="post" action="' . htmlescape(static::getFormURL()) . '" class="d-inline">'
+                        . Html::hidden('id', ['value' => $ID]) . Html::hidden('row_id', ['value' => (int) $r['id']])
+                        . Html::submit(_sx('button', 'Delete'), ['name' => 'remove_entity', 'class' => 'btn btn-sm btn-outline-danger']);
+                    Html::closeForm();
+                }
+                echo '</td></tr>';
+            }
+            echo '</tbody></table>';
+        }
+        if ($canedit) {
+            echo '<form method="post" action="' . htmlescape(static::getFormURL()) . '" class="d-flex gap-2 align-items-center">';
+            echo Html::hidden('id', ['value' => $ID]);
+            \Entity::dropdown(['name' => 'entities_id_add', 'value' => 0, 'entity' => -1, 'rand' => 'sophosaddent']);
+            echo '<div class="form-check mb-0">' . Html::hidden('is_recursive_add', ['value' => 0])
+                . '<input type="checkbox" class="form-check-input" id="sophosinfo-addent-rec" name="is_recursive_add" value="1">'
+                . '<label class="form-check-label" for="sophosinfo-addent-rec">' . __s('Child entities') . '</label></div>';
+            echo Html::submit(_sx('button', 'Add'), ['name' => 'add_entity', 'class' => 'btn btn-sm btn-outline-primary']);
+            Html::closeForm();
+        }
+        echo '</div></div>';
     }
 }

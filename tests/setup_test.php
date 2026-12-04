@@ -21,6 +21,20 @@ $hook = (string) file_get_contents(SOPHOS_ROOT . '/hook.php');
 check('hook.php loads install and uninstall', str_contains($hook, "/install/install.php") && str_contains($hook, "/install/uninstall.php"));
 check('search options gated on the view right', str_contains($hook, 'RightDefinition::VIEW, READ'));
 
+// Every class named by a hook in setup.php / hook.php exists, with the named method (no fatal at plugin_init).
+$named = [
+    'Menu::entry', 'SuiteConfig::section', 'SuiteConfig::render', 'AssetSection::sections', 'AssetSection::render',
+    'SearchOptions::forItemtype', 'Cron::cronSync', 'Cron::cronInfo', 'Profile::getTabNameForItem',
+];
+foreach ($named as $ref) {
+    [$class, $method] = explode('::', $ref);
+    $file = SOPHOS_ROOT . '/src/' . $class . '.php';
+    check("hook target exists: $ref", is_file($file) && preg_match('~function ' . preg_quote($method, '~') . '\(~', (string) file_get_contents($file)) === 1);
+}
+check('cron registered under the class and task cronSync() serves',
+    str_contains((string) file_get_contents(SOPHOS_ROOT . '/install/install.php'), "CronTask::register('GlpiPlugin\\\\Sophosinfo\\\\Cron', 'Sync'")
+    && str_contains((string) file_get_contents(SOPHOS_ROOT . '/src/Cron.php'), "public const TASK = 'Sync';"));
+
 $composer = json_decode((string) file_get_contents(SOPHOS_ROOT . '/composer.json'), true);
 check('composer PSR-4 maps GlpiPlugin\\Sophosinfo\\ to src/', ($composer['autoload']['psr-4']['GlpiPlugin\\Sophosinfo\\'] ?? '') === 'src/');
 
