@@ -1,0 +1,55 @@
+{# Open Sophos alerts, display only (D3). The Sophos API lists open alerts only, so this is the current set. #}
+{% macro th(key, label, urls, filter) %}<th><a href="{{ urls[key] }}">{{ label }}{% if filter.sort == key %} {{ filter.dir == 'asc' ? '▲' : '▼' }}{% endif %}</a></th>{% endmacro %}
+{% import _self as ui %}
+{% set sev = {'high': 'text-danger', 'medium': 'text-warning', 'low': 'text-info'} %}
+<div class="container-fluid">
+   <h2>{{ __('Sophos alerts', 'sophosinfo') }}</h2>
+   {% include '@sophosinfo/_scope.html.twig' %}
+   <p class="text-muted small">{{ __('Open alerts as Sophos Central lists them. Alerts are handled in Sophos Central; this page only shows them.', 'sophosinfo') }}</p>
+   {% include '@sophosinfo/_kind.html.twig' %}
+
+   <h3>
+      {{ kind_label }}: {{ total }}
+      {% if total != of %}<small class="text-muted">{{ __('%1$s of %2$s', 'sophosinfo')|format(total, of) }}</small>{% endif %}
+   </h3>
+   {% if kind == 'all' %}<p class="small text-muted">{{ __('All includes tenant-level alerts that belong to no endpoint.', 'sophosinfo') }}</p>{% endif %}
+
+   <div class="d-flex flex-wrap gap-2 align-items-center mb-2 small">
+      <span class="text-muted">{{ __('Severity:', 'sophosinfo') }}</span>
+      {% for s, u in severity_urls %}<a href="{{ u }}" class="{{ sev[s] }}{% if filter.severity == s %} fw-bold{% endif %}">{{ s }}</a>{% endfor %}
+      {% if filter.severity %}<a href="{{ clear_url }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('Clear filters', 'sophosinfo') }}</a>{% endif %}
+      <a href="{{ export_url }}" class="ms-auto">{{ __('Export CSV (whole list)', 'sophosinfo') }}</a>
+   </div>
+
+   {% if total == 0 %}
+      <p>{{ __('No open alert on this list.', 'sophosinfo') }}</p>
+   {% else %}
+   <table class="table table-striped table-sm">
+      <thead><tr>
+         {{ ui.th('raised', __('Raised', 'sophosinfo'), sort_urls, filter) }}
+         {{ ui.th('severity', __('Severity', 'sophosinfo'), sort_urls, filter) }}
+         {{ ui.th('category', __('Category'), sort_urls, filter) }}
+         <th>{{ __('Description') }}</th>
+         {{ ui.th('endpoint', __('Endpoint', 'sophosinfo'), sort_urls, filter) }}
+         <th>{{ __('GLPI Computer', 'sophosinfo') }}</th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+         <tr>
+            <td>{{ r.raised_at ?? '-' }}</td>
+            <td class="{{ sev[r.severity] ?? '' }}">{{ r.severity != '' ? r.severity : '-' }}</td>
+            <td>{{ r.category }}<br><small class="text-muted">{{ r.type }}</small></td>
+            <td class="small">{{ r.description }}</td>
+            <td>{{ r.endpoint_name != '' ? r.endpoint_name : __('(tenant)', 'sophosinfo') }}</td>
+            <td>{% if r.computers_id and r.status in ['linked', 'manual'] %}<a href="{{ computer_url ~ r.computers_id }}">{{ r.computer_name ?? ('#' ~ r.computers_id) }}</a>{% else %}-{% endif %}</td>
+         </tr>
+      {% endfor %}
+      </tbody>
+   </table>
+   <div class="d-flex gap-2 align-items-center">
+      {% if prev_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ prev_url }}">{{ __('Previous') }}</a>{% endif %}
+      <span class="text-muted">{{ __('%1$s-%2$s of %3$s', 'sophosinfo')|format(pager.from, pager.to, total) }}</span>
+      {% if next_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ next_url }}">{{ __('Next') }}</a>{% endif %}
+   </div>
+   {% endif %}
+</div>

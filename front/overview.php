@@ -1,0 +1,39 @@
+<?php
+
+use Glpi\Application\View\TemplateRenderer;
+use GlpiPlugin\Sophosinfo\Kind;
+use GlpiPlugin\Sophosinfo\Overview;
+use GlpiPlugin\Sophosinfo\Report;
+use GlpiPlugin\Sophosinfo\RightDefinition;
+
+include('../../../inc/includes.php');
+
+global $CFG_GLPI;
+
+Session::checkRight(RightDefinition::VIEW, READ);
+
+$figures  = Report::overview();
+$licenses = Overview::licenseCards(Report::licenses(), time());
+$alerts   = Report::alertCounts();
+$root     = $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/';
+
+Html::header(__('Sophos Info', 'sophosinfo'), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'sophosinfo', 'overview');
+\GlpiPlugin\Pgnsuite\Menu::renderSubNav('sophosinfo', 'overview');
+
+TemplateRenderer::getInstance()->display('@sophosinfo/overview.html.twig', [
+    'blocks' => array_map(static fn (string $k): array => [
+        'kind'     => $k,
+        'label'    => Kind::label($k),
+        'fig'      => $figures[$k],
+        'alerts'   => $alerts[$k],
+        'licenses' => Overview::covering($licenses, $k),
+        'list_url' => $root . 'endpoint.php?' . http_build_query(['kind' => $k]),
+        'unlinked_url' => $root . 'endpoint.php?' . http_build_query(['kind' => $k, 'link' => 'unlinked']),
+        'alerts_url'   => $root . 'alert.php?' . http_build_query(['kind' => $k]),
+    ], [Kind::SERVER, Kind::WORKSTATION]),
+    'licenses'    => $licenses,
+    'scope'       => Report::scopeLabel(),
+    'connections' => Report::connections(),
+    'coverage_url' => $root . 'coverage.php',
+]);
+Html::footer();

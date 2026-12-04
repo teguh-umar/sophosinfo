@@ -1,0 +1,12 @@
+{# Which entities the figures cover and when Sophos was last read (spec §11). Never a secret or a reason with one. #}
+<p class="text-muted small mb-2">
+   {{ __('Entities: %s', 'sophosinfo')|format(scope) }}
+   {% for c in connections %}
+      &middot; {{ c.name }}:
+      {% if c.last_sync_end %}{{ __('read %s', 'sophosinfo')|format(c.last_sync_end) }}{% else %}{{ __('not read yet', 'sophosinfo') }}{% endif %}
+      {% if c.last_sync_status == 'failed' %}<span class="text-danger">({{ __('last run failed: the figures are from the last good run', 'sophosinfo') }})</span>{% endif %}
+      {% if not c.is_active %}<span class="text-muted">({{ __('inactive', 'sophosinfo') }})</span>{% endif %}
+   {% else %}
+      &middot; {{ __('No Sophos connection is visible in these entities.', 'sophosinfo') }}
+   {% endfor %}
+</p>

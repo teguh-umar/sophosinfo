@@ -1,0 +1,71 @@
+{# Overview: licences, then Servers and Workstations as two blocks (D7), then open alerts. No count badges. #}
+{% set sev = {'high': 'text-danger', 'medium': 'text-warning', 'low': 'text-info', 'other': 'text-muted'} %}
+<div class="container-fluid">
+   <h2>{{ __('Sophos Info', 'sophosinfo') }}</h2>
+   {% include '@sophosinfo/_scope.html.twig' %}
+
+   <h3 class="mt-3">{{ __('Licences', 'sophosinfo') }}</h3>
+   {% if licenses is empty %}
+      <p class="text-muted">{{ __('No licence has been read yet.', 'sophosinfo') }}</p>
+   {% else %}
+   <div class="row g-3 mb-3">
+      {% for l in licenses %}
+      <div class="col-sm-6 col-lg-4">
+         <div class="card h-100"><div class="card-body">
+            <div class="fw-bold">{{ l.product }}</div>
+            <div class="small text-muted">{{ l.type }} &middot; {{ __('covers: %s', 'sophosinfo')|format(l.covers) }}</div>
+            <div class="mt-2">
+               {% if l.unlimited %}
+                  {{ __('%s in use, unlimited', 'sophosinfo')|format(l.used ?? '?') }}
+               {% else %}
+                  <span class="{{ l.over ? 'text-danger fw-bold' }}">{{ __('%1$s of %2$s in use', 'sophosinfo')|format(l.used ?? '?', l.quantity ?? '?') }}</span>
+                  {% if l.percent is not null %}({{ l.percent }}%){% endif %}
+               {% endif %}
+            </div>
+            <div class="small">
+               {% if l.perpetual %}{{ __('Perpetual', 'sophosinfo') }}
+               {% elseif l.end_at %}
+                  {{ __('Ends %s', 'sophosinfo')|format(l.end_at|slice(0, 10)) }}
+                  {% if l.expired %}<span class="text-danger fw-bold">({{ __('expired', 'sophosinfo') }})</span>
+                  {% else %}<span class="{{ l.days_left <= 60 ? 'text-warning' : 'text-muted' }}">({{ __('%d days left', 'sophosinfo')|format(l.days_left) }})</span>{% endif %}
+               {% else %}{{ __('No end date', 'sophosinfo') }}{% endif %}
+            </div>
+            {% if l.usage_at %}<div class="small text-muted">{{ __('Usage counted by Sophos on %s', 'sophosinfo')|format(l.usage_at|slice(0, 10)) }}</div>{% endif %}
+         </div></div>
+      </div>
+      {% endfor %}
+   </div>
+   {% endif %}
+
+   <div class="row g-3">
+   {% for b in blocks %}
+      <div class="col-lg-6">
+         <div class="card h-100"><div class="card-body">
+            <h3 class="card-title"><a href="{{ b.list_url }}">{{ b.label }}</a></h3>
+            <table class="table table-sm mb-2">
+               <tr><th>{{ __('Endpoints in Sophos', 'sophosinfo') }}</th><td>{{ b.fig.total }}</td></tr>
+               <tr><th>{{ __('With protection installed', 'sophosinfo') }}</th><td>{{ b.fig.protected }}</td></tr>
+               <tr><th>{{ __('Linked to a GLPI Computer', 'sophosinfo') }}</th><td>{{ b.fig.linked }}</td></tr>
+               <tr><th>{{ __('Not linked', 'sophosinfo') }}</th><td><a href="{{ b.unlinked_url }}">{{ b.fig.total - b.fig.linked }}</a></td></tr>
+               <tr><th>{{ __('Health', 'sophosinfo') }}</th><td>
+                  <span class="text-success">{{ __('good %d', 'sophosinfo')|format(b.fig.health.good) }}</span> &middot;
+                  <span class="text-warning">{{ __('suspicious %d', 'sophosinfo')|format(b.fig.health.suspicious) }}</span> &middot;
+                  <span class="text-danger">{{ __('bad %d', 'sophosinfo')|format(b.fig.health.bad) }}</span>
+                  {% if b.fig.health.unknown %} &middot; <span class="text-muted">{{ __('unknown %d', 'sophosinfo')|format(b.fig.health.unknown) }}</span>{% endif %}
+               </td></tr>
+               <tr><th><a href="{{ b.alerts_url }}">{{ __('Open alerts', 'sophosinfo') }}</a></th><td>
+                  {% for s, n in b.alerts %}{% if n > 0 %}<span class="{{ sev[s] }} me-2">{{ s }} {{ n }}</span>{% endif %}{% else %}-{% endfor %}
+                  {% if b.alerts|reduce((c, n) => c + n, 0) == 0 %}{{ __('none', 'sophosinfo') }}{% endif %}
+               </td></tr>
+               <tr><th>{{ __('Licence', 'sophosinfo') }}</th><td>
+                  {% for l in b.licenses %}{{ l.product }}{% if l.end_at %} ({{ __('ends %s', 'sophosinfo')|format(l.end_at|slice(0, 10)) }}){% endif %}{% if not loop.last %}<br>{% endif %}
+                  {% else %}<span class="text-muted">{{ __('none chosen - see Setup', 'sophosinfo') }}</span>{% endfor %}
+               </td></tr>
+            </table>
+         </div></div>
+      </div>
+   {% endfor %}
+   </div>
+
+   <p class="mt-3"><a href="{{ coverage_url }}">{{ __('Coverage: Computers without Sophos, endpoints without a Computer, proposals to review', 'sophosinfo') }}</a></p>
+</div>

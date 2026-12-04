@@ -1,0 +1,3 @@
+{# A health word in colour; text only, never a count badge (hub §4). #}
+{% set colour = {'good': 'text-success', 'suspicious': 'text-warning', 'bad': 'text-danger'} %}
+<span class="{{ colour[value] ?? 'text-muted' }}">{{ value != '' ? value : '-' }}</span>

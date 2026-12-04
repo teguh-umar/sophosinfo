@@ -1,0 +1,6 @@
+{# Servers | Workstations | All: a bordered button group of real links (hub §4: never pill navigation). #}
+<div class="btn-group mb-3" role="group" aria-label="{{ __('Endpoint kind', 'sophosinfo') }}">
+   {% for b in buttons %}
+      <a href="{{ b.url }}" class="btn btn-outline-secondary{{ b.active ? ' active' }}"{% if b.active %} aria-current="page"{% endif %}>{{ b.label }}</a>
+   {% endfor %}
+</div>
