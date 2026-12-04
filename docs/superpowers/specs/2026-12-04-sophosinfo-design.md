@@ -68,6 +68,7 @@ filtered and reported like any other attribute.
 | D4 | GLPI itemtype | **Computer only.** Workstations and servers alike. |
 | D5 | Follow the pattern of | `backupinfo` and `githubrepos`. |
 | D6 | Information wanted | Licences; total devices with the agent; per-asset EDR/antivirus record; alerts. |
+| D7 | Endpoint list | **Split into Servers and Workstations** (non-server); the split also applies to the other pages where it fits (§11). |
 
 ## 6. Decisions I made (my call, open to correction)
 
@@ -180,8 +181,21 @@ All tables `glpi_plugin_sophosinfo_*`; `id` and `*_id` columns `INT UNSIGNED`; d
    - **Overview:** licence cards (product, used / quantity, end date, days left), endpoint totals by type, OS and
      health, matched vs not matched, open alerts by severity. Each figure says which entities it covers and when
      the data was read.
-   - **Endpoints:** a GLPI search list (entity-owning itemtype, so `Search::show()` restricts) with health,
-     products, last seen and the linked Computer.
+   - **Endpoints, split in two (user, 2026-12-04): Servers and Workstations.** One page with a bordered
+     `btn-group` switch **Servers | Workstations | All** (not `.nav-pills`, §4). Each button is a real URL with a
+     short key (`?kind=server`, `?kind=workstation`, `?kind=all`; WAF-safe), so paging and sorting keep the chosen
+     list (§4: the open tab lives in the URL). Default: **Servers**. The split is by the Sophos endpoint `type`
+     (`server` / `computer`), which matched `os.isServer` on every endpoint in the probe; a mismatch, if one ever
+     appears, is shown under Servers with a note. Each list is a GLPI search list (entity-owning itemtype, so
+     `Search::show()` restricts) with a fixed type criterion, and its count says which list it is
+     ("Servers: N"). Columns differ where it helps:
+     - **Servers:** hostname, OS, health (overall / threats / services), services not running, tamper, isolation,
+       last seen, linked Computer, Sophos group.
+     - **Workstations:** hostname, OS, health, tamper, online, last seen, associated user login, linked Computer.
+   - The same split runs through the other pages: the **Overview** shows servers and workstations as two
+     blocks (totals, health, matched / not matched, and the licence that covers each type, C12); the
+     **Coverage** lists (b) and (d) and the **Alerts** list carry the same Servers / Workstations / All switch.
+     Coverage list (a), Computers with no Sophos endpoint, cannot use the Sophos type and is not split.
    - **Coverage:** (a) Computers in scope with no Sophos endpoint; (b) endpoints with no Computer; (c) proposals
      (IP) and ambiguous endpoints, with Accept / Reject / pick a Computer; (d) endpoints not seen for N days;
      (e) locked links that now contradict the data. Each list shows "N of M" and has a CSV export (formula
