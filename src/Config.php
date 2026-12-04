@@ -21,6 +21,9 @@ final class Config
         'manufacturers_id'    => '0',
     ];
 
+    /** Written by the cron (counts of the last Antivirus pass), shown in Setup; not a setting. */
+    public const LAST_AV_COUNTS = 'last_av_counts';
+
     public const STALE_MIN = 1;
     public const STALE_MAX = 365;
     private const SERIALS_MAX = 50;
