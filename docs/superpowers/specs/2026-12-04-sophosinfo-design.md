@@ -1,7 +1,6 @@
 # `sophosinfo` — Sophos Central ↔ GLPI asset correlation
 
-**Status:** design, awaiting the user's approval. Names claimed (hub §2, 2026-12-04); orders and search option
-IDs proposed in §11, to be checked by the orchestrator.
+**Status:** design, awaiting the user's approval. Names claimed and numbers allocated (hub §2, 2026-12-04).
 **Date:** 2026-12-04 · **Session:** `sophos-info-c3` · **Suite plugin #16** · **Display name:** "Sophos Info"
 **Hub:** `_pgn-glpi-suite.md` (§0 protocol, §2 registry, §5 contracts) and `_pgn-glpi-suite-patterns.md` (§4).
 **Models:** `githubrepos` (connection, cache, correlation with locked human decisions, coverage page, asset
@@ -199,7 +198,7 @@ All tables `glpi_plugin_sophosinfo_*`; `id` and `*_id` columns `INT UNSIGNED`; d
    method.
 6. **Dashboard cards** (group "Sophos"): licence usage, endpoint health. Right-checked, entity-restricted.
 
-### Names and numbers (claimed 2026-12-04 in hub §2; numbers proposed here)
+### Names and numbers (claimed and allocated 2026-12-04, hub §2)
 
 | Resource | Value |
 |---|---|
@@ -210,10 +209,10 @@ All tables `glpi_plugin_sophosinfo_*`; `id` and `*_id` columns `INT UNSIGNED`; d
 | Rights | `plugin_sophosinfo_config` (READ/UPDATE: Setup, connections, Accept/Reject, Sync now) · `plugin_sophosinfo_view` (READ: pages, asset section, cards). Super-Admin full on every install. |
 | Cron | `GlpiPlugin\Sophosinfo\Cron::Sync` (hourly, `MODE_EXTERNAL`; one connection's failure never stops the others) |
 | Secured field | `glpi_plugin_sophosinfo_connections.client_secret` |
-| **Proposed** Menu order | **95** (taken: 10, 15, 20, 30, 40, 50, 60, 65, 70, 75, 80, 85, 90, 100) |
-| **Proposed** ICT Tools config-tab order | **95** |
-| **Proposed** AssetTab section | `sophosinfo-endpoint`, order **105** (band 105–109; 90–99 is githubrepos', 100 backupinfo's) |
-| **Proposed** search option IDs on Computer | **8400–8409** (8370–8379 backupinfo, 8380–8389 nms, 8390–8399 itsmmigrator) |
+| Menu order | **95** (allocated by the orchestrator 2026-12-04) |
+| ICT Tools config-tab order | **95** (allocated 2026-12-04) |
+| AssetTab section | `sophosinfo-endpoint`, order **110**, band 110–119 (allocated 2026-12-04; backupinfo owns 100–109) |
+| Search option IDs on Computer | **8400–8409** (allocated 2026-12-04) |
 
 ### Endpoints (§0 rule 11 / charter §5)
 
@@ -269,6 +268,5 @@ Run from the developer laptop with the user's test credential; nothing written t
 
 ---
 
-**Nothing is built from this document until the user approves it.** After approval: the orchestrator checks the
-proposed numbers (§11) → implementation plan → handoff to OpenCode (§0 rule 10) or inline work for small parts →
+**Nothing is built from this document until the user approves it.** After approval: implementation plan → handoff to OpenCode (§0 rule 10) or inline work for small parts →
 `0.1.0-rc1` in this folder's own git repo.
