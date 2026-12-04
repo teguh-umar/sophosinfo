@@ -7,3 +7,4 @@ graphify-out/
 .graphifyignore
 .claude/
 CLAUDE.local.md
+.vscode/
