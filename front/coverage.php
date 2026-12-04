@@ -13,20 +13,21 @@ global $CFG_GLPI;
 
 Session::checkRight(RightDefinition::VIEW, READ);
 
-// Fixed keys only: list, kind, start, export.
+// Fixed keys only: list, kind, platform, start, export.
 const SOPHOS_COVERAGE_LISTS = ['nosophos', 'nocomputer', 'review', 'stale', 'contradicted', 'nopackage', 'package'];
 $list  = in_array($_GET['list'] ?? '', SOPHOS_COVERAGE_LISTS, true) ? (string) $_GET['list'] : 'nosophos';
 // (a) Computers without Sophos cannot use the Sophos type: no switch there (spec §11).
 $split = $list !== 'nosophos';
 $kind  = $split ? Kind::from($_GET['kind'] ?? null, Kind::ALL) : Kind::ALL;
+$platform = $split ? Report::platformKey($_GET['platform'] ?? null) : '';
 $days  = Config::staleDays();
 $cut   = Report::staleCut(time(), $days);
 $start = max(0, (int) ($_GET['start'] ?? 0));
-$keep  = ['list' => $list] + ($split ? ['kind' => $kind] : []);
+$keep  = ['list' => $list] + ($split ? ['kind' => $kind] : []) + ($platform !== '' ? ['platform' => $platform] : []);
 
 $fetch = static fn (?int $limit, int $from) => $list === 'nosophos'
     ? Report::computersWithoutEndpoint($from, $limit)
-    : Report::coverageList($list, $kind, $cut, $from, $limit);
+    : Report::coverageList($list, $kind, $cut, $from, $limit, $platform);
 
 if (isset($_GET['export'])) {
     $all = $fetch(null, 0);
@@ -65,7 +66,7 @@ $labels = [
 ];
 $tabs = [];
 foreach (SOPHOS_COVERAGE_LISTS as $l) {
-    $tabs[] = ['label' => $labels[$l], 'url' => '?' . http_build_query(['list' => $l] + ($l !== 'nosophos' && $split ? ['kind' => $kind] : [])), 'active' => $l === $list];
+    $tabs[] = ['label' => $labels[$l], 'url' => '?' . http_build_query(['list' => $l] + ($l !== 'nosophos' && $split ? ['kind' => $kind] + ($platform !== '' ? ['platform' => $platform] : []) : [])), 'active' => $l === $list];
 }
 
 Html::header(__('Sophos coverage', 'sophosinfo'), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'sophosinfo', 'coverage');
@@ -78,6 +79,10 @@ TemplateRenderer::getInstance()->display('@sophosinfo/coverage.html.twig', [
     'split'       => $split,
     'kind'        => $kind,
     'buttons'     => Kind::buttons($kind, $keep),
+    'platform'    => $platform,
+    'platforms'   => Report::PLATFORM,
+    'platform_urls' => array_combine(array_keys(Report::PLATFORM), array_map(static fn ($p) => '?' . http_build_query(['platform' => $p] + array_diff_key($keep, ['platform' => 1])), array_keys(Report::PLATFORM))),
+    'platform_clear' => '?' . http_build_query(array_diff_key($keep, ['platform' => 1])),
     'rows'        => $data['rows'],
     'total'       => $data['total'],
     'of'          => $data['all'],

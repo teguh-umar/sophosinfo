@@ -13,7 +13,9 @@
    </h3>
 
    <div class="d-flex flex-wrap gap-2 align-items-center mb-2 small">
-      <span class="text-muted">{{ __('Health:', 'sophosinfo') }}</span>
+      <span class="text-muted">{{ __('Platform:', 'sophosinfo') }}</span>
+      {% for p, u in filter_urls.platform %}<a href="{{ u }}"{% if filter.platform == p %} class="fw-bold"{% endif %}>{{ platforms[p] }}</a>{% endfor %}
+      <span class="text-muted ms-2">{{ __('Health:', 'sophosinfo') }}</span>
       {% for h, u in filter_urls.health %}<a href="{{ u }}"{% if filter.health == h %} class="fw-bold"{% endif %}>{{ h }}</a>{% endfor %}
       <span class="text-muted ms-2">{{ __('Link:', 'sophosinfo') }}</span>
       <a href="{{ filter_urls.link.linked }}"{% if filter.link == 'linked' %} class="fw-bold"{% endif %}>{{ __('linked to a Computer', 'sophosinfo') }}</a>
@@ -23,7 +25,7 @@
       <a href="{{ filter_urls.package.unassigned }}"{% if filter.package == 'unassigned' %} class="fw-bold"{% endif %}>{{ __('none assigned', 'sophosinfo') }}</a>
       <a href="{{ filter_urls.package.upgradable }}"{% if filter.package == 'upgradable' %} class="fw-bold"{% endif %}>{{ __('upgradable', 'sophosinfo') }}</a>
       <a href="{{ filter_urls.package.retired }}"{% if filter.package == 'retired' %} class="fw-bold"{% endif %}>{{ __('no longer offered', 'sophosinfo') }}</a>
-      {% if filter.health or filter.link or filter.stale or filter.package %}<a href="{{ filter_urls.clear }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('Clear filters', 'sophosinfo') }}</a>{% endif %}
+      {% if filter.health or filter.link or filter.stale or filter.package or filter.platform %}<a href="{{ filter_urls.clear }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('Clear filters', 'sophosinfo') }}</a>{% endif %}
       <a href="{{ export_url }}" class="ms-auto">{{ __('Export CSV (whole list)', 'sophosinfo') }}</a>
    </div>
 

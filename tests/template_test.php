@@ -25,7 +25,7 @@ check('kind switch is a bordered btn-group of links', str_contains($kind, 'class
 
 // Front pages: rights first, fixed GET keys only (WAF-safe: no URL, JSON or free text).
 $fronts = ['overview.php', 'endpoint.php', 'coverage.php', 'alert.php', 'decision.php'];
-$allowedGet = ['kind', 'health', 'link', 'stale', 'sort', 'dir', 'start', 'export', 'severity', 'list'];
+$allowedGet = ['kind', 'health', 'link', 'stale', 'sort', 'dir', 'start', 'export', 'severity', 'list', 'platform'];
 foreach ($fronts as $fr) {
     $s = (string) file_get_contents(SOPHOS_ROOT . '/front/' . $fr);
     check("$fr: checks a right before any output", preg_match('~Session::checkRight\(RightDefinition::(VIEW|CONFIG), (READ|UPDATE)\)~', $s) === 1

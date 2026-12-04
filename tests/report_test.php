@@ -25,7 +25,10 @@ check('buttons keep filters, drop paging, set kind', $b[0]['url'] === '?kind=ser
 
 // ---- Report pure parts
 $f = Report::filters(['health' => 'bad', 'link' => 'x', 'stale' => '1', 'sort' => 'os', 'dir' => 'desc', 'q' => 'free text', 'severity' => 'high'], array_keys(Report::ENDPOINT_SORT), 'hostname');
-check('filters keep fixed keys only', $f === ['health' => 'bad', 'link' => '', 'stale' => '1', 'package' => '', 'severity' => 'high', 'sort' => 'os', 'dir' => 'desc']);
+check('filters keep fixed keys only', $f === ['health' => 'bad', 'link' => '', 'stale' => '1', 'package' => '', 'platform' => '', 'severity' => 'high', 'sort' => 'os', 'dir' => 'desc']);
+check('platform filter: allowlisted keys only', Report::filters(['platform' => 'linux'], [], 'x')['platform'] === 'linux' && Report::filters(['platform' => 'Linux; DROP'], [], 'x')['platform'] === '' && Report::filters(['platform' => ['x']], [], 'x')['platform'] === '');
+check('platformWhere uses the Sophos spelling', Report::platformWhere('macos') === ['e.os_platform' => 'macOS'] && Report::platformWhere('windows') === ['e.os_platform' => 'Windows'] && Report::platformWhere('x') === []);
+check('endpointWhere: platform added as a block', Report::endpointWhere('all', ['health' => '', 'link' => '', 'stale' => '', 'platform' => 'linux'], 'x') === [['e.os_platform' => 'Linux']]);
 check('package filter: allowlisted keys only', Report::filters(['package' => 'retired'], [], 'x')['package'] === 'retired' && Report::filters(['package' => 'XDR'], [], 'x')['package'] === '');
 check('packageWhere', Report::packageWhere('unassigned') === ['e.package_status' => 'unassigned'] && Report::packageWhere('upgradable') === ['e.package_status' => 'upgradable']
     && Report::packageWhere('retired') === ['e.is_package_offered' => 0] && Report::packageWhere('') === [] && Report::packageWhere('x') === []);

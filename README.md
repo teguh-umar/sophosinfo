@@ -14,12 +14,16 @@ to the suite and must stay identical in every suite plugin.
 | Page / place | What it shows |
 |---|---|
 | **Overview** | Servers and workstations as two blocks: total endpoints, protected, linked to a Computer, health (good / suspicious / bad / unknown), endpoints per protection package; the licences (product, quantity, usage, end date) and which kind of endpoint each covers. |
-| **Endpoints** | The cached endpoints, switched between **Servers**, **Workstations** and **All**, with filters (health, linked or not, not seen for N days, protection package), sort, paging and CSV export. |
+| **Endpoints** | The cached endpoints, switched between **Servers**, **Workstations** and **All**, with filters (platform, health, linked or not, not seen for N days, protection package), sort, paging and CSV export. |
 | **Coverage** | Computers with no Sophos endpoint; endpoints with no Computer; proposals and ambiguous endpoints with Accept / Reject / pick a Computer; endpoints not seen for N days; locked links that the data now contradicts; endpoints with no protection package; endpoints whose package is upgradable or no longer offered. Each list shows "N of M" and exports to CSV. |
 | **Alerts** | Open Sophos alerts (severity, category, type, raised at, endpoint, linked Computer), with the same Servers / Workstations / All switch. Display only. |
 | **Computer > ICT Tools tab > Sophos** | The linked endpoint(s): health, protection package, protection products and versions, tamper protection, isolation, online, group, last user, last seen, how it was linked; the newest alerts with a link to the Alerts page; the recent events (the newest of each event type, repeats counted, 5 types at most). |
 | **Computer > Antivirus tab** | One row named **Sophos Central**: version = protection version, active = protected, up to date = seen within N days with healthy services, expiration = end date of the licence that covers this kind of endpoint. Signature version stays empty: the Sophos endpoint API does not report one. |
 | **Computer search** | Search options *Sophos health*, *Sophos last seen*, *Sophos link method* (ids 8400-8402), usable in saved searches. |
+
+Every page counts the **active entities** only. An endpoint linked to a Computer belongs to that Computer's entity.
+An endpoint with no Computer, and the licences, belong to the entity that owns the connection. To see the whole
+tenant, work from the connection's entity with its sub-entities.
 
 ## How an endpoint is linked to a Computer
 

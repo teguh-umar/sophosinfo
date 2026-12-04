@@ -26,6 +26,8 @@ final class Report
     public const SEVERITY = ['high', 'medium', 'low'];
     /** Package filter keys: Sophos status unassigned / upgradable, or an assigned package no longer offered. */
     public const PACKAGE = ['unassigned', 'upgradable', 'retired'];
+    /** Platform filter: request key => label. Compared with os_platform case-insensitively (Sophos says "macOS"). */
+    public const PLATFORM = ['windows' => 'Windows', 'linux' => 'Linux', 'macos' => 'macOS'];
 
     /** Sortable columns: request key => SQL column. */
     public const ENDPOINT_SORT = [
@@ -48,7 +50,7 @@ final class Report
     /**
      * Fixed-key filters from the query string; anything unknown is dropped (WAF-safe, no free text).
      *
-     * @return array{health: string, link: string, stale: string, package: string, severity: string, sort: string, dir: string}
+     * @return array{health: string, link: string, stale: string, package: string, platform: string, severity: string, sort: string, dir: string}
      */
     public static function filters(array $get, array $sortKeys, string $defaultSort): array
     {
@@ -58,6 +60,7 @@ final class Report
             'link'     => in_array($get['link'] ?? '', self::LINK, true) ? (string) $get['link'] : '',
             'stale'    => ($get['stale'] ?? '') === '1' ? '1' : '',
             'package'  => in_array($get['package'] ?? '', self::PACKAGE, true) ? (string) $get['package'] : '',
+            'platform' => self::platformKey($get['platform'] ?? null),
             'severity' => in_array($get['severity'] ?? '', self::SEVERITY, true) ? (string) $get['severity'] : '',
             'sort'     => $sort,
             'dir'      => ($get['dir'] ?? '') === 'desc' ? 'desc' : 'asc',
@@ -94,6 +97,9 @@ final class Report
         } elseif ($f['link'] === 'unlinked') {
             $where[] = ['OR' => [['m.id' => null], ['m.computers_id' => null], ['NOT' => ['m.status' => self::linkedStatuses()]]]];
         }
+        if (($f['platform'] ?? '') !== '') {
+            $where[] = self::platformWhere($f['platform']);
+        }
         $package = self::packageWhere($f['package'] ?? '');
         if ($package !== []) {
             $where[] = $package;
@@ -102,6 +108,18 @@ final class Report
             $where[] = ['OR' => [['e.last_seen_at' => null], ['e.last_seen_at' => ['<', $staleCut]]]];
         }
         return $where;
+    }
+
+    /** A known platform key, or ''. */
+    public static function platformKey(mixed $v): string
+    {
+        return is_string($v) && isset(self::PLATFORM[$v]) ? $v : '';
+    }
+
+    /** Criteria for one platform key (os_platform as Sophos reports it); [] for none or an unknown key. */
+    public static function platformWhere(string $key): array
+    {
+        return isset(self::PLATFORM[$key]) ? ['e.os_platform' => self::PLATFORM[$key]] : [];
     }
 
     /** Criteria for one package filter key; [] for none or an unknown key. */
@@ -272,6 +290,30 @@ final class Report
         return $out;
     }
 
+    /**
+     * Endpoints per platform, per kind (Overview). @return array<string, array<string, int>> kind => platform key => n
+     */
+    public static function platformCounts(): array
+    {
+        global $DB;
+        $out = [];
+        foreach ([Kind::SERVER, Kind::WORKSTATION] as $kind) {
+            $out[$kind] = [];
+            foreach ($DB->request([
+                'SELECT'  => ['e.os_platform', 'COUNT' => 'e.id AS n'],
+                'FROM'    => self::E . ' AS e',
+                'WHERE'   => self::allOf(self::restrict('e'), Kind::endpointCriteria($kind, 'e.')),
+                'GROUPBY' => ['e.os_platform'],
+                'ORDER'   => ['n DESC'],
+            ]) as $r) {
+                $key = array_search(strtolower((string) $r['os_platform']), array_map('strtolower', self::PLATFORM), true);
+                $k = $key === false ? 'other' : (string) $key;
+                $out[$kind][$k] = ($out[$kind][$k] ?? 0) + (int) $r['n'];
+            }
+        }
+        return $out;
+    }
+
     /** @return list<array<string, mixed>> licences visible in the session's entities */
     public static function licenses(): array
     {
@@ -362,14 +404,14 @@ final class Report
      *
      * @return array{rows: list<array<string, mixed>>, total: int, all: int}
      */
-    public static function coverageList(string $list, string $kind, string $staleCut, int $start, ?int $limit = self::PAGE_SIZE): array
+    public static function coverageList(string $list, string $kind, string $staleCut, int $start, ?int $limit = self::PAGE_SIZE, string $platform = ''): array
     {
         global $DB;
-        $f = ['health' => '', 'link' => '', 'stale' => '', 'sort' => 'hostname', 'dir' => 'asc'];
+        $f = ['health' => '', 'link' => '', 'stale' => '', 'platform' => self::platformKey($platform), 'sort' => 'hostname', 'dir' => 'asc'];
         $extra = match ($list) {
             'nocomputer'   => [['OR' => [['m.id' => null], ['m.status' => [Matcher::NONE]]]]],
             'review'       => ['m.status' => [Matcher::PROPOSED, Matcher::AMBIGUOUS]],
-            'stale'        => self::endpointWhere(Kind::ALL, ['stale' => '1'] + $f, $staleCut),
+            'stale'        => self::endpointWhere(Kind::ALL, ['stale' => '1', 'platform' => ''] + $f, $staleCut),
             'contradicted' => ['m.is_contradicted' => 1, 'm.is_locked' => 1],
             'nopackage'    => self::packageWhere('unassigned'),
             'package'      => ['OR' => [self::packageWhere('upgradable'), self::packageWhere('retired')]],

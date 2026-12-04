@@ -3,10 +3,11 @@
 <div class="container-fluid">
    <h2>{{ __('Sophos Info', 'sophosinfo') }}</h2>
    {% include '@sophosinfo/_scope.html.twig' %}
+   <p class="small text-muted">{{ __("Figures cover the active entities only. An endpoint linked to a Computer belongs to that Computer's entity; an endpoint with no Computer, and the licences, belong to the entity that owns the connection.", 'sophosinfo') }}</p>
 
    <h3 class="mt-3">{{ __('Licences', 'sophosinfo') }}</h3>
    {% if licenses is empty %}
-      <p class="text-muted">{{ __('No licence has been read yet.', 'sophosinfo') }}</p>
+      <p class="text-muted">{{ __('No licence in the active entities. Licences belong to the entity that owns their connection: switch to that entity to see them.', 'sophosinfo') }}</p>
    {% else %}
    <div class="row g-3 mb-3">
       {% for l in licenses %}
@@ -44,6 +45,9 @@
             <h3 class="card-title"><a href="{{ b.list_url }}">{{ b.label }}</a></h3>
             <table class="table table-sm mb-2">
                <tr><th>{{ __('Endpoints in Sophos', 'sophosinfo') }}</th><td>{{ b.fig.total }}</td></tr>
+               <tr><th>{{ __('Platform', 'sophosinfo') }}</th><td>
+                  {% for p, n in b.platforms %}{% if b.platform_urls[p] is defined %}<a href="{{ b.platform_urls[p] }}">{{ platform_labels[p] }} {{ n }}</a>{% else %}{{ platform_labels[p] }} {{ n }}{% endif %}{% if not loop.last %} &middot; {% endif %}{% else %}-{% endfor %}
+               </td></tr>
                <tr><th>{{ __('With protection installed', 'sophosinfo') }}</th><td>{{ b.fig.protected }}</td></tr>
                <tr><th>{{ __('Linked to a GLPI Computer', 'sophosinfo') }}</th><td>{{ b.fig.linked }}</td></tr>
                <tr><th>{{ __('Not linked', 'sophosinfo') }}</th><td><a href="{{ b.unlinked_url }}">{{ b.fig.total - b.fig.linked }}</a></td></tr>

@@ -18,7 +18,13 @@
          <li class="nav-item"><a class="nav-link{{ t.active ? ' active' }}" href="{{ t.url }}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}</a></li>
       {% endfor %}
    </ul>
-   {% if split %}{% include '@sophosinfo/_kind.html.twig' %}{% endif %}
+   {% if split %}{% include '@sophosinfo/_kind.html.twig' %}
+   <div class="d-flex flex-wrap gap-2 align-items-center mb-2 small">
+      <span class="text-muted">{{ __('Platform:', 'sophosinfo') }}</span>
+      {% for p, u in platform_urls %}<a href="{{ u }}"{% if platform == p %} class="fw-bold"{% endif %}>{{ platforms[p] }}</a>{% endfor %}
+      {% if platform %}<a href="{{ platform_clear }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('All platforms', 'sophosinfo') }}</a>{% endif %}
+   </div>
+   {% endif %}
 
    <h3>{{ list_label }} <small class="text-muted">{{ __('%1$s of %2$s', 'sophosinfo')|format(total, of) }}</small></h3>
    <p class="text-muted small">

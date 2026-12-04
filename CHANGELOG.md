@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.0-rc5 (unreleased)
+
+- **Platform filter** (Windows / Linux / macOS, from the endpoint's `os.platform`):
+  - Endpoints: a filter, which combines with the others, and a CSV column.
+  - Coverage: a filter on the endpoint lists.
+  - Overview: endpoints per platform in each block, linking to the filtered list.
+- **Overview explains its scope.** Figures cover the active entities only. An endpoint linked to a Computer belongs to
+  that Computer's entity; an unlinked endpoint and the licences belong to the entity that owns the connection.
+  "No licence has been read yet" now reads "No licence in the active entities", because the licences may well have
+  been read and simply sit in another entity.
+
 ## 0.1.0-rc4 (unreleased)
 
 Recent Sophos events per Computer, and requests that survive a stalled transfer.
