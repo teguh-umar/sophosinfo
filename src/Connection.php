@@ -34,8 +34,8 @@ class Connection extends CommonDBTM
 
     /**
      * A purged connection takes its cache, decisions and added entities with it (githubrepos found 209
-     * orphan rows without this). Antivirus rows of Computers that lose their last endpoint are removed
-     * by the antivirus pass (AvWriter::forgetConnection), called here when available.
+     * orphan rows without this). First, while its links still exist, the Antivirus rows of Computers
+     * linked only through this connection are removed (AvWriter::forgetConnection skips its links).
      */
     public function cleanDBonPurge()
     {
@@ -44,9 +44,7 @@ class Connection extends CommonDBTM
         if ($id <= 0) {
             return;
         }
-        if (method_exists(Antivirus\AvWriter::class, 'forgetConnection')) {
-            Antivirus\AvWriter::forgetConnection($id);
-        }
+        Antivirus\AvWriter::forgetConnection($id);
         foreach (self::OWNED_TABLES as $table) {
             $DB->delete($table, ['connections_id' => $id]);
         }
