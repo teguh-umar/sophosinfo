@@ -74,6 +74,21 @@ function load_src(string ...$files): void
     }
 }
 
+// GLPI requires mbstring, so production always has it; a bare local PHP (no php.ini) may not.
+if (!function_exists('mb_strlen')) {
+    function mb_strlen($s, $enc = null) { return (int) preg_match_all('/./us', (string) $s); }
+}
+if (!function_exists('mb_substr')) {
+    function mb_substr($s, $start, $len = null, $enc = null)
+    {
+        preg_match_all('/./us', (string) $s, $m);
+        return implode('', array_slice($m[0], $start, $len));
+    }
+}
+if (!function_exists('mb_strtolower')) {
+    function mb_strtolower($s, $enc = null) { return strtolower((string) $s); }
+}
+
 if (!function_exists('__')) {
     function __($s, $d = null) { return $s; }
 }
