@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you reuse this software, please cite it as below."
+title: "Sophos Info"
+type: software
+abstract: "Reads Sophos Central endpoints, licences and alerts, correlates endpoints to GLPI Computers, and keeps a Sophos row in each Computer's Antivirus tab."
+authors:
+  - given-names: Teguh
+    family-names: DHAMAR
+repository-code: ""
+license: GPL-3.0-or-later
+version: "0.1.0-rc1"
+date-released: "2026-12-04"
+keywords:
+  - glpi
+  - glpi-plugin
+  - sophos
+  - antivirus
+  - edr

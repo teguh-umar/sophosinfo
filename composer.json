@@ -1,0 +1,14 @@
+{
+    "name": "pgn/glpi-sophosinfo",
+    "description": "Sophos Central endpoints, licences and alerts correlated to GLPI Computers (GLPI plugin suite plugin #16)",
+    "type": "glpi-plugin",
+    "license": "GPL-3.0-or-later",
+    "require": {
+        "php": ">=8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "GlpiPlugin\\Sophosinfo\\": "src/"
+        }
+    }
+}

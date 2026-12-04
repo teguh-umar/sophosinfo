@@ -2,4 +2,10 @@
 *.php text eol=lf
 *.twig text eol=lf
 *.md text eol=lf
+*.py text eol=lf
+# Byte-identical copies of the suite's shared files: never converted.
 lib/pgnsuite/*.php -text
+front/pgnsuite.settings.php -text
+LICENSE -text
+CHARTER.md -text
+SECURITY.md -text
