@@ -102,6 +102,7 @@ $e = caught(fn () => (new Client(fake([new RuntimeException('curl failed for ' .
 check('a transport exception is redacted', $e !== null && $e->reason() === 'transport' && !str_contains($e->getMessage(), T_SECRET));
 $e = caught(fn () => (new Client(fake([['status' => 0, 'body' => '', 'error' => 'Could not resolve host']], $log)))->token(T_CID, T_SECRET));
 check('no HTTP status is a transport failure', $e !== null && $e->reason() === 'transport' && str_contains($e->getMessage(), 'Could not resolve host'));
+check('a transport failure names host and path, never the query', $e !== null && str_contains($e->getMessage(), 'id.sophos.com/api/v2/oauth2/token') && !str_contains($e->getMessage(), '?'));
 $e = caught(fn () => (new Client(fake([ok(['token_type' => 'bearer'])], $log)))->token(T_CID, T_SECRET));
 check('a token answer without a token fails', $e !== null && $e->reason() === 'response');
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0-rc2 (unreleased)
+
+Found on the first real connection: Test connection said "Connected" while the sync then timed out on the data
+region host (`api-<region>.central.sophos.com`), which the firewall treats apart from the global hosts.
+
+- Test connection (and the selfcheck's connection check) now also reads one endpoint from the data region host, and
+  reports that host by name when it cannot be reached. The whoami facts are still recorded.
+- A failed request names the host and path it went to (never the query), so the error says which outbound rule to
+  check.
+- Requests: 15 s to connect, 120 s in all (was 60 s in all), so a blocked host fails fast and a slow full-view page
+  of 500 endpoints has room.
+
 ## 0.1.0-rc1 (unreleased)
 
 First release candidate.

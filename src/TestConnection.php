@@ -6,8 +6,9 @@ use GlpiPlugin\Sophosinfo\Sophos\Client;
 use GlpiPlugin\Sophosinfo\Sophos\SophosException;
 
 /**
- * "Test connection" in Setup: a token and `whoami`, nothing else (spec §11). Shows the account type
- * and the data region; never the secret, never the token. Records the whoami facts on success, so
+ * "Test connection" in Setup: a token, `whoami`, and one endpoint from the data region host (spec §11,
+ * widened in 0.1.0-rc2: the region host is a separate firewall rule). Shows the account type and the
+ * data region; never the secret, never the token. Records the whoami facts on success, so
  * the next sync can start without a separate step.
  */
 final class TestConnection
@@ -31,8 +32,20 @@ final class TestConnection
             return ['ok' => false, 'message' => __('The test failed before Sophos answered.', 'sophosinfo')];
         }
         ($record ?? [Connection::class, 'recordWhoami'])($id, $who['id'], $who['id_type'], $who['region_host']);
+        // The sync reads endpoints and alerts from the region host, which a firewall may treat
+        // apart from the global host: read one endpoint there, or "Connected" would promise too much.
+        try {
+            $client->probeRegion($token, $who['id'], $who['region_host']);
+        } catch (SophosException $e) {
+            return ['ok' => false, 'message' => sprintf(
+                __('Signed in, but the data region host %1$s could not be read (%2$s): %3$s. The synchronisation needs outbound HTTPS to that host.', 'sophosinfo'),
+                $who['region_host'],
+                $e->reason(),
+                $e->getMessage()
+            )];
+        }
         return ['ok' => true, 'message' => sprintf(
-            __('Connected: Sophos %1$s, data region %2$s. The next synchronisation will read its endpoints, alerts and licences.', 'sophosinfo'),
+            __('Connected: Sophos %1$s, data region %2$s (read). The next synchronisation will read its endpoints, alerts and licences.', 'sophosinfo'),
             $who['id_type'],
             $who['region_host']
         )];

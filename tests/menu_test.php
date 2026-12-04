@@ -62,13 +62,27 @@ check('Setup never renders the secret', !str_contains($sc, "['client_secret']") 
 $answers = [
     ['status' => 200, 'body' => json_encode(['access_token' => 'tok']), 'error' => ''],
     ['status' => 200, 'body' => json_encode(['id' => '11111111-2222-4333-8444-555555555555', 'idType' => 'tenant', 'apiHosts' => ['dataRegion' => 'https://api-xx01.central.sophos.com']]), 'error' => ''],
+    ['status' => 200, 'body' => json_encode(['items' => [], 'pages' => []]), 'error' => ''],
 ];
-$transport = static function () use (&$answers): array { return array_shift($answers) ?? ['status' => 0, 'body' => '', 'error' => 'none']; };
+$urls = [];
+$transport = static function (string $m = '', string $u = '') use (&$answers, &$urls): array { $urls[] = $u; return array_shift($answers) ?? ['status' => 0, 'body' => '', 'error' => 'none']; };
 $rec = [];
 $r = TestConnection::run(3, '00000000-0000-4000-8000-000000000001', 'fake-secret', new Client($transport), static function (...$a) use (&$rec) { $rec[] = $a; });
 check('test: ok, says type and region', $r['ok'] && str_contains($r['message'], 'tenant') && str_contains($r['message'], 'api-xx01'));
 check('test: records the whoami facts', $rec === [[3, '11111111-2222-4333-8444-555555555555', 'tenant', 'https://api-xx01.central.sophos.com']]);
 check('test: never echoes the secret', !str_contains($r['message'], 'fake-secret'));
+check('test: reads one endpoint from the region host', ($urls[2] ?? '') === 'https://api-xx01.central.sophos.com/endpoint/v1/endpoints?pageSize=1');
+// region host unreachable (the firewall opened only the global hosts): not "Connected", names the host
+$answers = [
+    ['status' => 200, 'body' => json_encode(['access_token' => 'tok']), 'error' => ''],
+    ['status' => 200, 'body' => json_encode(['id' => '11111111-2222-4333-8444-555555555555', 'idType' => 'tenant', 'apiHosts' => ['dataRegion' => 'https://api-xx01.central.sophos.com']]), 'error' => ''],
+    ['status' => 0, 'body' => '', 'error' => 'Operation timed out after 120000 milliseconds with 0 bytes received'],
+];
+$rec = [];
+$r = TestConnection::run(3, '00000000-0000-4000-8000-000000000001', 'fake-secret', new Client($transport), static function (...$a) use (&$rec) { $rec[] = $a; });
+check('test: region host unreachable is a failure naming the host', !$r['ok'] && str_contains($r['message'], 'api-xx01.central.sophos.com')
+    && str_contains($r['message'], 'transport') && !str_contains($r['message'], 'Connected'));
+check('test: whoami facts still recorded when the region host fails', count($rec) === 1);
 $answers = [['status' => 401, 'body' => '{"message":"Invalid client fake-secret"}', 'error' => '']];
 $r = TestConnection::run(3, 'cid-00000001', 'fake-secret', new Client($transport), static fn () => null);
 check('test: a refusal is reported, secret redacted', !$r['ok'] && str_contains($r['message'], 'auth') && !str_contains($r['message'], 'fake-secret'));

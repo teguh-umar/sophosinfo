@@ -4,7 +4,8 @@
  * sophosinfo runtime self-check. On the VM:
  *   sudo -u nginx php /var/www/glpi/plugins/sophosinfo/tools/selfcheck.php [filter]
  * Prints PASS/FAIL per check; exit 1 on any failure, 2 when the filter matched nothing.
- * Read-only: the "sophos/connection" check sends only a token request and `whoami` per active connection.
+ * Read-only: the "sophos/connection" check sends only a token request, `whoami` and one endpoint read
+ * from the data region host per active connection.
  */
 
 global $DB, $CFG_GLPI;

@@ -9,7 +9,7 @@ use GlpiPlugin\Sophosinfo\Sophos\Client;
 /**
  * Runtime checks against the real GLPI + DB. Run on the VM through tools/selfcheck.php.
  * Each check throws on failure and returns nothing on success. Read-only: nothing is written to GLPI,
- * and toward Sophos only a token and `whoami` (the "Test connection" calls) are sent.
+ * and toward Sophos only the "Test connection" calls (token, `whoami`, one endpoint) are sent.
  */
 final class SelfCheck
 {

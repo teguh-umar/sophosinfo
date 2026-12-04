@@ -38,7 +38,10 @@ final class Client
     public const PAGE_ENDPOINTS = 500;
     public const PAGE_ALERTS    = 1000;
     public const MAX_PAGES      = 200;
-    public const TIMEOUT        = 60;
+    /** Whole request, seconds: a full-view page of 500 endpoints can be slow. */
+    public const TIMEOUT        = 120;
+    /** TCP + TLS only, seconds: a blocked host fails fast and says so. */
+    public const CONNECT_TIMEOUT = 15;
 
     /** @var callable(string, string, list<string>, ?string): array{status:int, body:string, error:string} */
     private $transport;
@@ -171,6 +174,18 @@ final class Client
         return $this->paged($token, $tenantId, $region, '/endpoint/v1/endpoints', ['view' => 'full', 'pageSize' => self::PAGE_ENDPOINTS]);
     }
 
+    /**
+     * One endpoint from the data region host, to prove it can be reached (Test connection). The
+     * global host answering says nothing about the region host, which the firewall sees separately.
+     */
+    public function probeRegion(#[SensitiveParameter] string $token, string $tenantId, string $region): void
+    {
+        $data = $this->send('GET', self::url($region, '/endpoint/v1/endpoints', ['pageSize' => 1]), self::tenantHeaders($token, $tenantId), null, [$token]);
+        if (!is_array(Shape::get($data, 'items'))) {
+            throw new SophosException('Sophos list answer has an unexpected shape', 200, 'response');
+        }
+    }
+
     /** @return list<array<mixed>> every open alert */
     public function alerts(#[SensitiveParameter] string $token, string $tenantId, string $region): array
     {
@@ -243,16 +258,18 @@ final class Client
      */
     private function send(string $method, string $url, #[SensitiveParameter] array $headers, #[SensitiveParameter] ?string $body, #[SensitiveParameter] array $secrets): array
     {
+        // Host and path only (never the query, which may hold a page key): says which firewall rule to check.
+        $where = (string) parse_url($url, PHP_URL_HOST) . (string) parse_url($url, PHP_URL_PATH);
         try {
             $res = ($this->transport)($method, $url, $headers, $body);
         } catch (\Throwable $e) {
-            throw new SophosException('Sophos request failed: ' . self::redact($e->getMessage(), ...$secrets), 0, 'transport');
+            throw new SophosException('Sophos request to ' . $where . ' failed: ' . self::redact($e->getMessage(), ...$secrets), 0, 'transport');
         }
         $status = (int) ($res['status'] ?? 0);
         $text = (string) ($res['body'] ?? '');
         if ($status === 0) {
             $err = self::redact(trim((string) ($res['error'] ?? '')), ...$secrets);
-            throw new SophosException('Sophos request failed' . ($err !== '' ? ': ' . $err : ''), 0, 'transport');
+            throw new SophosException('Sophos request to ' . $where . ' failed' . ($err !== '' ? ': ' . $err : ''), 0, 'transport');
         }
         if ($status !== 200) {
             throw new SophosException(self::redact(self::errorFrom($status, $text), ...$secrets), $status, self::reasonFor($status));
@@ -275,7 +292,7 @@ final class Client
         $msgerr = '';
         $curlError = '';
         $info = [];
-        $opts = [CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => self::TIMEOUT];
+        $opts = [CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => self::TIMEOUT, CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT];
         if ($method === 'POST') {
             $opts[CURLOPT_POST] = true;
             $opts[CURLOPT_POSTFIELDS] = (string) $body;

@@ -62,14 +62,17 @@ php bin/console cache:clear
 - `install --force` is the upgrade path: it only adds missing tables and columns and never drops data.
 - `cache:clear` is needed whenever templates change.
 - Then check the installation: `php plugins/sophosinfo/tools/selfcheck.php` (rights, automatic action, tables,
-  shared files, ownership of the Antivirus rows, and a token + `whoami` per active connection).
+  shared files, ownership of the Antivirus rows, and per active connection a token, `whoami` and one endpoint read
+  from the data region host).
 
 ## Configure
 
 1. **Setup > ICT Tools > Sophos Info** (also the wrench in Setup > Plugins): add a connection (name, owner entity,
    child entities, client ID, client secret). The secret is stored encrypted and never shown again; leave the field
    blank on edit to keep it. Further entities can be added to a connection.
-2. *Test connection*: a token and `whoami`; shows the account type and data region.
+2. *Test connection*: a token, `whoami`, and one endpoint read from the data region host; shows the account type and
+   data region. "Signed in, but the data region host ... could not be read" means the outbound rule for that host is
+   missing.
 3. Options: days after which an endpoint counts as not seen (7 by default), IP proposals on or off, extra placeholder
    serials, the manufacturer of the Antivirus row. **Licence coverage**: which licence covers servers, workstations or
    both (guessed from the product name until a person sets it).
