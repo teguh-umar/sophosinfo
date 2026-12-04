@@ -12,13 +12,23 @@ $ep = static fn (array $o) => $o + [
     'agent_version' => '2024.3', 'tamper_enabled' => 1, 'isolation' => 'notIsolated', 'is_online' => 1, 'group_name' => 'Laptops', 'person_login' => 'EXAMPLE\\user1',
     'is_cloned' => 0, 'last_seen_at' => date('Y-m-d H:i:s', time() - 3600), 'registered_at' => null, 'ipv4' => '192.0.2.5', 'serial' => 'X1',
     'status' => 'linked', 'match_method' => 'hostname', 'is_locked' => 0,
+    'package_name' => 'XDR', 'package_status' => 'assigned', 'is_package_offered' => 1,
 ];
+
+// ---- protection package cell (rc3)
+check('package: name only when assigned and offered', AssetSection::package(['package_name' => 'XDR', 'package_status' => 'assigned', 'is_package_offered' => 1]) === 'XDR');
+check('package: upgradable flagged', str_contains(AssetSection::package(['package_name' => 'XDR Sensor', 'package_status' => 'upgradable', 'is_package_offered' => 1]), 'upgradable'));
+check('package: no longer offered flagged', str_contains(AssetSection::package(['package_name' => 'Endpoint', 'package_status' => 'assigned', 'is_package_offered' => 0]), 'no longer offered'));
+check('package: unassigned in red', str_contains(AssetSection::package(['package_name' => '', 'package_status' => 'unassigned', 'is_package_offered' => null]), 'text-danger'));
+check('package: not read yet is a dash', AssetSection::package(['package_name' => '', 'package_status' => '', 'is_package_offered' => null]) === '-');
+check('package: escaped', !str_contains(AssetSection::package(['package_name' => '<b>x</b>', 'package_status' => 'assigned']), '<b>'));
 
 check('section order 110 in the 110-119 band', AssetSection::ORDER === 110);
 check('nothing linked: a pointer to Coverage', str_contains(AssetSection::body([], null, [], 0, '/x', 7), 'Coverage'));
 
 $html = AssetSection::body([$ep([])], 1, [], 0, '/alerts', 7);
 check('one endpoint: hostname, how linked, protection', str_contains($html, 'PC-001') && str_contains($html, 'by hostname') && str_contains($html, '2024.3'));
+check('one endpoint: protection package row', str_contains($html, 'Protection package') && str_contains($html, '<td>XDR</td>'));
 check('one endpoint: no several-endpoints warning', !str_contains($html, 'alert-warning'));
 check('no alert: says so', str_contains($html, 'No open alert'));
 

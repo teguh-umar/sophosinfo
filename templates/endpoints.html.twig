@@ -19,7 +19,11 @@
       <a href="{{ filter_urls.link.linked }}"{% if filter.link == 'linked' %} class="fw-bold"{% endif %}>{{ __('linked to a Computer', 'sophosinfo') }}</a>
       <a href="{{ filter_urls.link.unlinked }}"{% if filter.link == 'unlinked' %} class="fw-bold"{% endif %}>{{ __('not linked', 'sophosinfo') }}</a>
       <a href="{{ filter_urls.stale }}" class="ms-2{% if filter.stale %} fw-bold{% endif %}">{{ __('not seen for %d days', 'sophosinfo')|format(stale_days) }}</a>
-      {% if filter.health or filter.link or filter.stale %}<a href="{{ filter_urls.clear }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('Clear filters', 'sophosinfo') }}</a>{% endif %}
+      <span class="text-muted ms-2">{{ __('Package:', 'sophosinfo') }}</span>
+      <a href="{{ filter_urls.package.unassigned }}"{% if filter.package == 'unassigned' %} class="fw-bold"{% endif %}>{{ __('none assigned', 'sophosinfo') }}</a>
+      <a href="{{ filter_urls.package.upgradable }}"{% if filter.package == 'upgradable' %} class="fw-bold"{% endif %}>{{ __('upgradable', 'sophosinfo') }}</a>
+      <a href="{{ filter_urls.package.retired }}"{% if filter.package == 'retired' %} class="fw-bold"{% endif %}>{{ __('no longer offered', 'sophosinfo') }}</a>
+      {% if filter.health or filter.link or filter.stale or filter.package %}<a href="{{ filter_urls.clear }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('Clear filters', 'sophosinfo') }}</a>{% endif %}
       <a href="{{ export_url }}" class="ms-auto">{{ __('Export CSV (whole list)', 'sophosinfo') }}</a>
    </div>
 
@@ -33,6 +37,7 @@
          {{ ui.th('os', __('Operating system'), sort_urls, filter) }}
          {{ ui.th('health', __('Health', 'sophosinfo'), sort_urls, filter) }}
          {% if kind == 'server' %}<th>{{ __('Threats / services', 'sophosinfo') }}</th><th>{{ __('Services not running', 'sophosinfo') }}</th>{% endif %}
+         <th>{{ __('Package', 'sophosinfo') }}</th>
          <th>{{ __('Tamper protection', 'sophosinfo') }}</th>
          {% if kind == 'server' %}<th>{{ __('Isolation', 'sophosinfo') }}</th>{% endif %}
          {% if kind == 'workstation' %}<th>{{ __('Online', 'sophosinfo') }}</th>{% endif %}
@@ -52,6 +57,7 @@
                <td>{% include '@sophosinfo/_health.html.twig' with {'value': r.health_threats} only %} / {% include '@sophosinfo/_health.html.twig' with {'value': r.health_services} only %}</td>
                <td class="small">{{ r.services_down != '' ? r.services_down : '-' }}</td>
             {% endif %}
+            <td>{% include '@sophosinfo/_package.html.twig' with {'name': r.package_name, 'status': r.package_status, 'offered': r.is_package_offered} only %}</td>
             <td>{{ ui.yesno(r.tamper_enabled) }}</td>
             {% if kind == 'server' %}<td>{{ r.isolation != '' ? r.isolation : '-' }}</td>{% endif %}
             {% if kind == 'workstation' %}<td>{{ ui.yesno(r.is_online) }}</td>{% endif %}

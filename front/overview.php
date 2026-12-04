@@ -15,6 +15,7 @@ Session::checkRight(RightDefinition::VIEW, READ);
 $figures  = Report::overview();
 $licenses = Overview::licenseCards(Report::licenses(), time());
 $alerts   = Report::alertCounts();
+$packages = Report::packageCounts();
 $root     = $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/';
 
 Html::header(__('Sophos Info', 'sophosinfo'), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'sophosinfo', 'overview');
@@ -26,6 +27,8 @@ TemplateRenderer::getInstance()->display('@sophosinfo/overview.html.twig', [
         'label'    => Kind::label($k),
         'fig'      => $figures[$k],
         'alerts'   => $alerts[$k],
+        'packages' => $packages[$k],
+        'package_urls' => array_combine(Report::PACKAGE, array_map(static fn (string $p): string => $root . 'endpoint.php?' . http_build_query(['kind' => $k, 'package' => $p]), Report::PACKAGE)),
         'licenses' => Overview::covering($licenses, $k),
         'list_url' => $root . 'endpoint.php?' . http_build_query(['kind' => $k]),
         'unlinked_url' => $root . 'endpoint.php?' . http_build_query(['kind' => $k, 'link' => 'unlinked']),

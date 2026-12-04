@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.0-rc3 (unreleased)
+
+The protection package Sophos assigns to each endpoint (its licence package, such as "XDR" or "XDR Sensor"), read
+from `deviceSoftware.protection` (or its twin `packages.protection`). The Sophos endpoint list has no signature or
+threat-data version, so the Antivirus row's signature version stays empty.
+
+- Three endpoint columns: package name, package status (`assigned` / `upgradable` / `unassigned`), and whether the
+  assigned package is still one the tenant can assign. `install --force` adds them to an existing table; the next
+  sync fills them.
+- Endpoints: a Package column, a Package filter (none assigned / upgradable / no longer offered) and three CSV columns.
+- Coverage: two new lists, **No protection package** and **Package to upgrade** (upgradable, or no longer offered),
+  with the Servers / Workstations / All switch and CSV like the others.
+- Overview: endpoints per package and status in each block, linking to the filtered list.
+- Computer > Sophos section: a Protection package row.
+
 ## 0.1.0-rc2 (unreleased)
 
 Found on the first real connection: Test connection said "Connected" while the sync then timed out on the data

@@ -69,6 +69,9 @@ function plugin_sophosinfo_schema_ddl(string $charset, string $collation): array
             `products` VARCHAR(1024) NOT NULL DEFAULT '',
             `protection_version` VARCHAR(64) NOT NULL DEFAULT '',
             `is_protected` TINYINT NOT NULL DEFAULT 0,
+            `package_name` VARCHAR(64) NOT NULL DEFAULT '',
+            `package_status` VARCHAR(16) NOT NULL DEFAULT '',
+            `is_package_offered` TINYINT NULL DEFAULT NULL,
             `health_overall` VARCHAR(16) NOT NULL DEFAULT '',
             `health_threats` VARCHAR(16) NOT NULL DEFAULT '',
             `health_services` VARCHAR(16) NOT NULL DEFAULT '',
@@ -191,6 +194,24 @@ function plugin_sophosinfo_schema_ddl(string $charset, string $collation): array
     ];
 }
 
+/**
+ * Columns added after a table first shipped: table => column => definition (same as in the CREATE).
+ * install --force adds the missing ones; it never drops or changes a column.
+ *
+ * @return array<string, array<string, string>>
+ */
+function plugin_sophosinfo_schema_added_columns(): array
+{
+    return [
+        // 0.1.0-rc3: the protection package Sophos assigned (licence package).
+        'glpi_plugin_sophosinfo_endpoints' => [
+            'package_name'       => "VARCHAR(64) NOT NULL DEFAULT '' AFTER `is_protected`",
+            'package_status'     => "VARCHAR(16) NOT NULL DEFAULT '' AFTER `package_name`",
+            'is_package_offered' => 'TINYINT NULL DEFAULT NULL AFTER `package_status`',
+        ],
+    ];
+}
+
 function plugin_sophosinfo_install()
 {
     global $DB;
@@ -199,6 +220,13 @@ function plugin_sophosinfo_install()
     foreach ($ddl as $table => $sql) {
         if (!$DB->tableExists($table)) {
             $DB->doQuery($sql);
+        }
+    }
+    foreach (plugin_sophosinfo_schema_added_columns() as $table => $columns) {
+        foreach ($columns as $column => $definition) {
+            if (!$DB->fieldExists($table, $column, false)) {
+                $DB->doQuery('ALTER TABLE ' . $DB->quoteName($table) . ' ADD ' . $DB->quoteName($column) . ' ' . $definition);
+            }
         }
     }
 

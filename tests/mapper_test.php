@@ -80,6 +80,23 @@ check('wrong-typed fields never warn', is_array(EndpointMapper::map(['id' => 'x2
 $many = EndpointMapper::map(['id' => 'x3', 'ipv4Addresses' => array_map(fn ($i) => '198.51.100.' . ($i % 250), range(1, 200))]);
 check('long address lists cut at a whole entry within the column', mb_strlen($many['ipv4']) <= 1024 && !str_ends_with($many['ipv4'], ','));
 
+// ---- protection package (rc3): shapes as seen on a real tenant, invented ids
+$offer = [['id' => 'pkg-0001', 'name' => 'XDR'], ['id' => 'pkg-0002', 'name' => 'XDR Sensor']];
+$pk = EndpointMapper::map(['id' => 'p1', 'deviceSoftware' => ['protection' => ['name' => 'XDR', 'status' => 'assigned', 'assignedId' => 'pkg-0001', 'available' => $offer]]]);
+check('package: name, status, offered', $pk['package_name'] === 'XDR' && $pk['package_status'] === 'assigned' && $pk['is_package_offered'] === 1);
+$pk = EndpointMapper::map(['id' => 'p2', 'deviceSoftware' => ['protection' => ['name' => 'XDR Sensor', 'status' => 'upgradable', 'assignedId' => 'pkg-0002', 'available' => $offer]]]);
+check('package: sensor-only is upgradable', $pk['package_name'] === 'XDR Sensor' && $pk['package_status'] === 'upgradable');
+$pk = EndpointMapper::map(['id' => 'p3', 'deviceSoftware' => ['protection' => ['name' => 'Endpoint', 'status' => 'assigned', 'assignedId' => 'pkg-0009', 'available' => $offer]]]);
+check('package: assigned id not offered any more', $pk['is_package_offered'] === 0);
+$pk = EndpointMapper::map(['id' => 'p4', 'deviceSoftware' => ['protection' => ['status' => 'unassigned', 'available' => $offer]]]);
+check('package: unassigned has no name and no offered flag', $pk['package_name'] === '' && $pk['package_status'] === 'unassigned' && $pk['is_package_offered'] === null);
+$pk = EndpointMapper::map(['id' => 'p5', 'packages' => ['protection' => ['name' => 'XDR', 'status' => 'assigned', 'assignedId' => 'pkg-0001', 'available' => $offer]]]);
+check('package: older "packages" key read when deviceSoftware is absent', $pk['package_name'] === 'XDR' && $pk['is_package_offered'] === 1);
+$pk = EndpointMapper::map(['id' => 'p6']);
+check('package: absent is empty, offered NULL', $pk['package_name'] === '' && $pk['package_status'] === '' && $pk['is_package_offered'] === null);
+$pk = EndpointMapper::map(['id' => 'p7', 'deviceSoftware' => ['protection' => ['name' => ['x'], 'status' => 5, 'assignedId' => 'a', 'available' => 'junk']]]);
+check('package: wrong-typed fields never warn', $pk['package_name'] === '' && $pk['is_package_offered'] === null);
+
 // ---- alerts
 $al = AlertMapper::map(['id' => 'dddddddd-0000-4000-8000-000000000004', 'category' => 'malware', 'type' => 'Event::Endpoint::Threat::Detected',
     'severity' => 'High', 'description' => "Malware detected: 'EICAR-AV-Test'", 'raisedAt' => '2026-12-02T08:00:00Z', 'product' => 'endpoint',

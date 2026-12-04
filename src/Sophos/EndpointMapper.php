@@ -66,6 +66,8 @@ final class EndpointMapper
             $productText[] = $code . ':' . $p['version'] . ':' . $p['status'];
         }
 
+        $package = self::package($e);
+
         $raw = json_encode($e, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 
         return [
@@ -83,6 +85,9 @@ final class EndpointMapper
             'products'           => self::joined($productText, 1024, ';'),
             'protection_version' => $version,
             'is_protected'       => $protected ? 1 : 0,
+            'package_name'       => $package['name'],
+            'package_status'     => $package['status'],
+            'is_package_offered' => $package['offered'],
             'health_overall'     => Shape::str($e, 'health.overall', '', 16),
             'health_threats'     => Shape::str($e, 'health.threats.status', '', 16),
             'health_services'    => Shape::str($e, 'health.services.status', '', 16),
@@ -109,6 +114,30 @@ final class EndpointMapper
     public static function typeMismatch(array $row): bool
     {
         return (($row['type'] ?? '') === 'server') !== ((int) ($row['is_server'] ?? 0) === 1);
+    }
+
+    /**
+     * The protection package Sophos assigned to the endpoint (its licence package: "XDR", "XDR Sensor", ...),
+     * from `deviceSoftware.protection`, or its older twin `packages.protection`. `offered` says whether the
+     * assigned package is still one the tenant can assign (available[]): 0 = a package no longer offered,
+     * NULL = nothing assigned or no list to compare with.
+     *
+     * @return array{name: string, status: string, offered: ?int}
+     */
+    public static function package(array $e): array
+    {
+        $base = is_array(Shape::get($e, 'deviceSoftware.protection')) ? 'deviceSoftware.protection' : 'packages.protection';
+        $assigned = Shape::str($e, $base . '.assignedId', '', 64);
+        $offered = null;
+        if ($assigned !== '' && is_array(Shape::get($e, $base . '.available'))) {
+            $ids = array_map(static fn (array $a): string => Shape::str($a, 'id', '', 64), Shape::objects($e, $base . '.available'));
+            $offered = in_array($assigned, $ids, true) ? 1 : 0;
+        }
+        return [
+            'name'    => Shape::str($e, $base . '.name', '', 64),
+            'status'  => Shape::str($e, $base . '.status', '', 16),
+            'offered' => $offered,
+        ];
     }
 
     private static function osVersion(array $e): string

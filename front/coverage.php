@@ -14,7 +14,7 @@ global $CFG_GLPI;
 Session::checkRight(RightDefinition::VIEW, READ);
 
 // Fixed keys only: list, kind, start, export.
-const SOPHOS_COVERAGE_LISTS = ['nosophos', 'nocomputer', 'review', 'stale', 'contradicted'];
+const SOPHOS_COVERAGE_LISTS = ['nosophos', 'nocomputer', 'review', 'stale', 'contradicted', 'nopackage', 'package'];
 $list  = in_array($_GET['list'] ?? '', SOPHOS_COVERAGE_LISTS, true) ? (string) $_GET['list'] : 'nosophos';
 // (a) Computers without Sophos cannot use the Sophos type: no switch there (spec §11).
 $split = $list !== 'nosophos';
@@ -34,8 +34,9 @@ if (isset($_GET['export'])) {
         Csv::send('sophosinfo-coverage-' . $list . '.csv', ['computer', 'serial', 'entity'],
             array_map(static fn (array $r): array => [$r['name'], $r['serial'], Dropdown::getDropdownName('glpi_entities', (int) $r['entities_id'])], $all['rows']));
     }
-    Csv::send('sophosinfo-coverage-' . $list . '-' . $kind . '.csv', ['hostname', 'type', 'os', 'serial', 'ipv4', 'health', 'last_seen', 'link_status', 'link_method', 'computer', 'candidates'],
+    Csv::send('sophosinfo-coverage-' . $list . '-' . $kind . '.csv', ['hostname', 'type', 'os', 'serial', 'ipv4', 'health', 'last_seen', 'package', 'package_status', 'package_offered', 'link_status', 'link_method', 'computer', 'candidates'],
         array_map(static fn (array $r): array => [$r['hostname'], $r['type'], $r['os_name'], $r['serial'], $r['ipv4'], $r['health_overall'], $r['last_seen_at'],
+            $r['package_name'], $r['package_status'], $r['is_package_offered'] === null ? '' : ((int) $r['is_package_offered'] === 1 ? 'yes' : 'no'),
             $r['status'] ?? 'none', $r['match_method'] ?? '', $r['computer_name'] ?? '', $r['candidates'] ?? ''], $all['rows']));
 }
 
@@ -59,6 +60,8 @@ $labels = [
     'review'       => __('Proposals and ambiguous', 'sophosinfo'),
     'stale'        => sprintf(__('Not seen for %d days', 'sophosinfo'), $days),
     'contradicted' => __('Locked links to check', 'sophosinfo'),
+    'nopackage'    => __('No protection package', 'sophosinfo'),
+    'package'      => __('Package to upgrade', 'sophosinfo'),
 ];
 $tabs = [];
 foreach (SOPHOS_COVERAGE_LISTS as $l) {

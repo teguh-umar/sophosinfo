@@ -25,7 +25,11 @@ check('buttons keep filters, drop paging, set kind', $b[0]['url'] === '?kind=ser
 
 // ---- Report pure parts
 $f = Report::filters(['health' => 'bad', 'link' => 'x', 'stale' => '1', 'sort' => 'os', 'dir' => 'desc', 'q' => 'free text', 'severity' => 'high'], array_keys(Report::ENDPOINT_SORT), 'hostname');
-check('filters keep fixed keys only', $f === ['health' => 'bad', 'link' => '', 'stale' => '1', 'severity' => 'high', 'sort' => 'os', 'dir' => 'desc']);
+check('filters keep fixed keys only', $f === ['health' => 'bad', 'link' => '', 'stale' => '1', 'package' => '', 'severity' => 'high', 'sort' => 'os', 'dir' => 'desc']);
+check('package filter: allowlisted keys only', Report::filters(['package' => 'retired'], [], 'x')['package'] === 'retired' && Report::filters(['package' => 'XDR'], [], 'x')['package'] === '');
+check('packageWhere', Report::packageWhere('unassigned') === ['e.package_status' => 'unassigned'] && Report::packageWhere('upgradable') === ['e.package_status' => 'upgradable']
+    && Report::packageWhere('retired') === ['e.is_package_offered' => 0] && Report::packageWhere('') === [] && Report::packageWhere('x') === []);
+check('endpointWhere: package filter added as a block', Report::endpointWhere('all', ['health' => '', 'link' => '', 'stale' => '', 'package' => 'upgradable'], 'x') === [['e.package_status' => 'upgradable']]);
 check('unknown sort falls back', Report::filters(['sort' => 'e.id; DROP'], array_keys(Report::ENDPOINT_SORT), 'hostname')['sort'] === 'hostname');
 $none = ['health' => '', 'link' => '', 'stale' => ''];
 check('endpointWhere: all kinds, no filter is empty', Report::endpointWhere('all', $none, '2026-01-01 00:00:00') === []);

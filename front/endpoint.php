@@ -14,12 +14,12 @@ global $CFG_GLPI;
 
 Session::checkRight(RightDefinition::VIEW, READ);
 
-// Fixed keys only in the URL (WAF-safe): kind, health, link, stale, sort, dir, start, export.
+// Fixed keys only in the URL (WAF-safe): kind, health, link, stale, package, sort, dir, start, export.
 $kind  = Kind::from($_GET['kind'] ?? null);
 $f     = Report::filters($_GET, array_keys(Report::ENDPOINT_SORT), 'hostname');
 $cut   = Report::staleCut(time(), Config::staleDays());
 $start = max(0, (int) ($_GET['start'] ?? 0));
-$keep  = ['kind' => $kind] + array_filter(['health' => $f['health'], 'link' => $f['link'], 'stale' => $f['stale']])
+$keep  = ['kind' => $kind] + array_filter(['health' => $f['health'], 'link' => $f['link'], 'stale' => $f['stale'], 'package' => $f['package']])
     + ($f['sort'] !== 'hostname' || $f['dir'] !== 'asc' ? ['sort' => $f['sort'], 'dir' => $f['dir']] : []);
 
 if (isset($_GET['export'])) {
@@ -28,11 +28,11 @@ if (isset($_GET['export'])) {
         $r['hostname'], $r['type'], $r['os_name'], $r['health_overall'], $r['health_threats'], $r['health_services'], $r['services_down'],
         $r['tamper_enabled'] === null ? '' : ((int) $r['tamper_enabled'] === 1 ? 'yes' : 'no'), $r['isolation'],
         $r['is_online'] === null ? '' : ((int) $r['is_online'] === 1 ? 'yes' : 'no'), $r['last_seen_at'], $r['group_name'], $r['person_login'],
-        $r['protection_version'], $r['computer_name'] ?? '', $r['match_method'] ?? '', $r['status'] ?? '',
+        $r['protection_version'], $r['package_name'], $r['package_status'], $r['is_package_offered'] === null ? '' : ((int) $r['is_package_offered'] === 1 ? 'yes' : 'no'), $r['computer_name'] ?? '', $r['match_method'] ?? '', $r['status'] ?? '',
     ], $all['rows']);
     Csv::send('sophosinfo-endpoints-' . $kind . '.csv', [
         'hostname', 'type', 'os', 'health', 'threats', 'services', 'services_not_running', 'tamper_protection', 'isolation', 'online',
-        'last_seen', 'group', 'user_login', 'protection_version', 'computer', 'link_method', 'link_status',
+        'last_seen', 'group', 'user_login', 'protection_version', 'package', 'package_status', 'package_offered', 'computer', 'link_method', 'link_status',
     ], $rows);
 }
 
@@ -70,6 +70,7 @@ TemplateRenderer::getInstance()->display('@sophosinfo/endpoints.html.twig', [
         'health' => array_combine(Report::HEALTH, array_map(static fn ($h) => '?' . http_build_query(['health' => $h] + array_diff_key($keep, ['health' => 1])), Report::HEALTH)),
         'link'   => array_combine(Report::LINK, array_map(static fn ($l) => '?' . http_build_query(['link' => $l] + array_diff_key($keep, ['link' => 1])), Report::LINK)),
         'stale'  => '?' . http_build_query(['stale' => '1'] + $keep),
+        'package' => array_combine(Report::PACKAGE, array_map(static fn ($p) => '?' . http_build_query(['package' => $p] + array_diff_key($keep, ['package' => 1])), Report::PACKAGE)),
         'clear'  => '?' . http_build_query(['kind' => $kind]),
     ],
 ]);

@@ -48,6 +48,7 @@ final class AssetSection
                 'e.health_overall', 'e.health_threats', 'e.health_services', 'e.services_down', 'e.products', 'e.protection_version',
                 'e.is_protected', 'e.agent_version', 'e.tamper_enabled', 'e.isolation', 'e.is_online', 'e.group_name', 'e.person_login',
                 'e.is_cloned', 'e.last_seen_at', 'e.registered_at', 'e.ipv4', 'e.serial',
+                'e.package_name', 'e.package_status', 'e.is_package_offered',
                 'm.status', 'm.match_method', 'm.is_locked',
             ],
             'FROM'       => 'glpi_plugin_sophosinfo_matches AS m',
@@ -132,6 +133,7 @@ final class AssetSection
             }
             $out .= $row(__('Protection', 'sophosinfo'), ((int) $r['is_protected'] === 1 ? __s('installed', 'sophosinfo') : '<span class="text-danger">' . __s('not installed', 'sophosinfo') . '</span>')
                 . ($r['protection_version'] !== '' ? ' &middot; ' . $e($r['protection_version']) : ''));
+            $out .= $row(__('Protection package', 'sophosinfo'), self::package($r));
             $out .= $row(__('Products', 'sophosinfo'), '<span class="small">' . $e(str_replace([';', ':'], [', ', ' '], (string) $r['products'])) . '</span>');
             $out .= $row(__('Tamper protection', 'sophosinfo'), $yn($r['tamper_enabled']) . ' &middot; ' . __s('Isolation', 'sophosinfo') . ': ' . $e($r['isolation'] !== '' ? $r['isolation'] : '-')
                 . ' &middot; ' . __s('Online', 'sophosinfo') . ': ' . $yn($r['is_online']));
@@ -169,5 +171,22 @@ final class AssetSection
             }
         }
         return $out;
+    }
+
+    /** The protection package cell (same reading as templates/_package.html.twig), escaped. */
+    public static function package(array $r): string
+    {
+        $name = (string) ($r['package_name'] ?? '');
+        $status = (string) ($r['package_status'] ?? '');
+        $offered = $r['is_package_offered'] ?? null;
+        if ($status === 'unassigned' || ($name === '' && $status !== '')) {
+            return '<span class="text-danger">' . __s('none assigned', 'sophosinfo') . '</span>';
+        }
+        if ($name === '') {
+            return '-';
+        }
+        return htmlescape($name)
+            . ($status === 'upgradable' ? ' <span class="text-warning small">(' . __s('upgradable', 'sophosinfo') . ')</span>' : '')
+            . ($offered !== null && (int) $offered === 0 ? ' <span class="text-warning small">(' . __s('no longer offered', 'sophosinfo') . ')</span>' : '');
     }
 }

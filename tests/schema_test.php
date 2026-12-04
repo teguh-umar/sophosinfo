@@ -59,7 +59,22 @@ check('the secret column exists and is TEXT (GLPIKey ciphertext)',
     str_contains($ddl['glpi_plugin_sophosinfo_connections'], '`client_secret` TEXT NULL'));
 check('no tamper-protection anything in the schema', stripos($all, 'password') === false && stripos($all, 'tamper_pass') === false);
 
+// Columns added after a table shipped: also in the CREATE, with the same definition (minus AFTER).
+$drift = [];
+foreach (plugin_sophosinfo_schema_added_columns() as $table => $cols) {
+    foreach ($cols as $col => $def) {
+        $plain = trim((string) preg_replace('/\s+AFTER\s+`[a-z_]+`$/', '', $def));
+        if (!isset($ddl[$table]) || !str_contains($ddl[$table], "`$col` $plain,")) {
+            $drift[] = "$table.$col";
+        }
+    }
+}
+check('added columns match the CREATE statement', $drift === [], implode(', ', $drift));
+check('rc3 package columns on endpoints', isset(plugin_sophosinfo_schema_added_columns()['glpi_plugin_sophosinfo_endpoints']['package_status']));
+
 $inst = (string) file_get_contents(SOPHOS_ROOT . '/install/install.php');
+check('install adds a missing column, never drops or modifies one',
+    str_contains($inst, '$DB->fieldExists($table, $column, false)') && !preg_match('~DROP COLUMN|MODIFY|CHANGE COLUMN~i', $inst));
 check('install creates only missing tables', str_contains($inst, 'if (!$DB->tableExists($table))'));
 check('install seeds from DB profiles, never $_SESSION', !str_contains($inst, '$_SESSION'));
 check('Super-Admin grant is not behind a new-rights check',

@@ -24,6 +24,8 @@ final class Report
     public const HEALTH = ['good', 'suspicious', 'bad', 'unknown'];
     public const LINK   = ['linked', 'unlinked'];
     public const SEVERITY = ['high', 'medium', 'low'];
+    /** Package filter keys: Sophos status unassigned / upgradable, or an assigned package no longer offered. */
+    public const PACKAGE = ['unassigned', 'upgradable', 'retired'];
 
     /** Sortable columns: request key => SQL column. */
     public const ENDPOINT_SORT = [
@@ -46,7 +48,7 @@ final class Report
     /**
      * Fixed-key filters from the query string; anything unknown is dropped (WAF-safe, no free text).
      *
-     * @return array{health: string, link: string, stale: string, severity: string, sort: string, dir: string}
+     * @return array{health: string, link: string, stale: string, package: string, severity: string, sort: string, dir: string}
      */
     public static function filters(array $get, array $sortKeys, string $defaultSort): array
     {
@@ -55,6 +57,7 @@ final class Report
             'health'   => in_array($get['health'] ?? '', self::HEALTH, true) ? (string) $get['health'] : '',
             'link'     => in_array($get['link'] ?? '', self::LINK, true) ? (string) $get['link'] : '',
             'stale'    => ($get['stale'] ?? '') === '1' ? '1' : '',
+            'package'  => in_array($get['package'] ?? '', self::PACKAGE, true) ? (string) $get['package'] : '',
             'severity' => in_array($get['severity'] ?? '', self::SEVERITY, true) ? (string) $get['severity'] : '',
             'sort'     => $sort,
             'dir'      => ($get['dir'] ?? '') === 'desc' ? 'desc' : 'asc',
@@ -91,10 +94,25 @@ final class Report
         } elseif ($f['link'] === 'unlinked') {
             $where[] = ['OR' => [['m.id' => null], ['m.computers_id' => null], ['NOT' => ['m.status' => self::linkedStatuses()]]]];
         }
+        $package = self::packageWhere($f['package'] ?? '');
+        if ($package !== []) {
+            $where[] = $package;
+        }
         if ($f['stale'] === '1') {
             $where[] = ['OR' => [['e.last_seen_at' => null], ['e.last_seen_at' => ['<', $staleCut]]]];
         }
         return $where;
+    }
+
+    /** Criteria for one package filter key; [] for none or an unknown key. */
+    public static function packageWhere(string $key): array
+    {
+        return match ($key) {
+            'unassigned' => ['e.package_status' => 'unassigned'],
+            'upgradable' => ['e.package_status' => 'upgradable'],
+            'retired'    => ['e.is_package_offered' => 0],
+            default      => [],
+        };
     }
 
     /**
@@ -169,6 +187,7 @@ final class Report
                 'e.id', 'e.hostname', 'e.type', 'e.is_server', 'e.os_name', 'e.os_platform', 'e.health_overall', 'e.health_threats',
                 'e.health_services', 'e.services_down', 'e.tamper_enabled', 'e.isolation', 'e.is_online', 'e.last_seen_at',
                 'e.group_name', 'e.person_login', 'e.protection_version', 'e.is_protected', 'e.entities_id',
+                'e.package_name', 'e.package_status', 'e.is_package_offered',
                 'm.status', 'm.match_method', 'm.computers_id', 'c.name AS computer_name',
             ],
         ] + self::endpointFrom() + [
@@ -220,6 +239,35 @@ final class Report
                 $fig['health'][$h] += $n;
             }
             $out[$kind] = $fig;
+        }
+        return $out;
+    }
+
+    /**
+     * Endpoints per protection package and status, per kind (Overview).
+     *
+     * @return array<string, list<array{name: string, status: string, offered: ?int, n: int}>>
+     */
+    public static function packageCounts(): array
+    {
+        global $DB;
+        $out = [];
+        foreach ([Kind::SERVER, Kind::WORKSTATION] as $kind) {
+            $out[$kind] = [];
+            foreach ($DB->request([
+                'SELECT'  => ['e.package_name', 'e.package_status', 'e.is_package_offered', 'COUNT' => 'e.id AS n'],
+                'FROM'    => self::E . ' AS e',
+                'WHERE'   => self::allOf(self::restrict('e'), Kind::endpointCriteria($kind, 'e.')),
+                'GROUPBY' => ['e.package_name', 'e.package_status', 'e.is_package_offered'],
+                'ORDER'   => ['n DESC'],
+            ]) as $r) {
+                $out[$kind][] = [
+                    'name'    => (string) $r['package_name'],
+                    'status'  => (string) $r['package_status'],
+                    'offered' => $r['is_package_offered'] === null ? null : (int) $r['is_package_offered'],
+                    'n'       => (int) $r['n'],
+                ];
+            }
         }
         return $out;
     }
@@ -309,7 +357,8 @@ final class Report
 
     /**
      * Coverage lists on endpoints: 'nocomputer' (b), 'review' (c: proposals and ambiguous),
-     * 'stale' (d), 'contradicted' (e).
+     * 'stale' (d), 'contradicted' (e), 'nopackage' (no protection package assigned) and 'package'
+     * (package upgradable, or no longer offered).
      *
      * @return array{rows: list<array<string, mixed>>, total: int, all: int}
      */
@@ -322,6 +371,8 @@ final class Report
             'review'       => ['m.status' => [Matcher::PROPOSED, Matcher::AMBIGUOUS]],
             'stale'        => self::endpointWhere(Kind::ALL, ['stale' => '1'] + $f, $staleCut),
             'contradicted' => ['m.is_contradicted' => 1, 'm.is_locked' => 1],
+            'nopackage'    => self::packageWhere('unassigned'),
+            'package'      => ['OR' => [self::packageWhere('upgradable'), self::packageWhere('retired')]],
             default        => [new QueryExpression('false')],
         };
         $base = self::allOf(self::restrict('e'), self::endpointWhere($kind, $f, $staleCut));
@@ -330,7 +381,7 @@ final class Report
         $all = (int) ($DB->request(['COUNT' => 'cpt'] + self::endpointFrom() + ['WHERE' => $base])->current()['cpt'] ?? 0);
         $q = ['SELECT' => [
             'e.id', 'e.hostname', 'e.type', 'e.is_server', 'e.os_name', 'e.serial', 'e.ipv4', 'e.health_overall', 'e.last_seen_at',
-            'e.connections_id', 'e.sophos_id', 'm.id AS match_id', 'm.status', 'm.match_method', 'm.computers_id', 'm.candidates',
+            'e.connections_id', 'e.sophos_id', 'e.package_name', 'e.package_status', 'e.is_package_offered', 'm.id AS match_id', 'm.status', 'm.match_method', 'm.computers_id', 'm.candidates',
             'm.is_locked', 'c.name AS computer_name',
         ]] + self::endpointFrom() + ['WHERE' => $where, 'ORDER' => ['e.hostname ASC', 'e.id ASC']];
         if ($limit !== null) {

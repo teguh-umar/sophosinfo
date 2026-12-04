@@ -1,0 +1,7 @@
+{# Protection package Sophos assigned (licence package): name, then what needs attention. Params: name, status, offered. #}
+{% if status == 'unassigned' or (name == '' and status != '') %}<span class="text-danger">{{ __('none assigned', 'sophosinfo') }}</span>
+{% elseif name == '' %}-
+{% else %}{{ name }}
+   {%- if status == 'upgradable' %} <span class="text-warning small">({{ __('upgradable', 'sophosinfo') }})</span>{% endif %}
+   {%- if offered is not null and offered == 0 %} <span class="text-warning small">({{ __('no longer offered', 'sophosinfo') }})</span>{% endif %}
+{% endif %}

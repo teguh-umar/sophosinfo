@@ -53,6 +53,12 @@
                   <span class="text-danger">{{ __('bad %d', 'sophosinfo')|format(b.fig.health.bad) }}</span>
                   {% if b.fig.health.unknown %} &middot; <span class="text-muted">{{ __('unknown %d', 'sophosinfo')|format(b.fig.health.unknown) }}</span>{% endif %}
                </td></tr>
+               <tr><th>{{ __('Protection package', 'sophosinfo') }}</th><td>
+                  {% for p in b.packages %}
+                     {% set url = p.status == 'unassigned' ? b.package_urls.unassigned : (p.status == 'upgradable' ? b.package_urls.upgradable : (p.offered is not null and p.offered == 0 ? b.package_urls.retired : '')) %}
+                     <div>{% if url %}<a href="{{ url }}">{% endif %}{% include '@sophosinfo/_package.html.twig' with {'name': p.name, 'status': p.status, 'offered': p.offered} only %}{% if url %}</a>{% endif %}: {{ p.n }}</div>
+                  {% else %}-{% endfor %}
+               </td></tr>
                <tr><th><a href="{{ b.alerts_url }}">{{ __('Open alerts', 'sophosinfo') }}</a></th><td>
                   {% for s, n in b.alerts %}{% if n > 0 %}<span class="{{ sev[s] }} me-2">{{ s }} {{ n }}</span>{% endif %}{% else %}-{% endfor %}
                   {% if b.alerts|reduce((c, n) => c + n, 0) == 0 %}{{ __('none', 'sophosinfo') }}{% endif %}
@@ -67,5 +73,5 @@
    {% endfor %}
    </div>
 
-   <p class="mt-3"><a href="{{ coverage_url }}">{{ __('Coverage: Computers without Sophos, endpoints without a Computer, proposals to review', 'sophosinfo') }}</a></p>
+   <p class="mt-3"><a href="{{ coverage_url }}">{{ __('Coverage: Computers without Sophos, endpoints without a Computer, proposals to review, protection packages to fix', 'sophosinfo') }}</a></p>
 </div>
