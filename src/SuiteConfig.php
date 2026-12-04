@@ -109,6 +109,8 @@ final class SuiteConfig
                     . '<td>' . $status . ($c['last_sync_end'] ? ' &middot; ' . $e($c['last_sync_end']) : '')
                     . ($c['last_counts'] !== '' ? '<br><span class="small text-muted">' . $e($c['last_counts']) . '</span>' : '')
                     . ((string) $c['last_sync_status'] === 'failed' && (string) $c['last_sync_reason'] !== '' ? '<br><span class="small text-danger">' . $e($c['last_sync_reason']) . '</span>' : '')
+                    . (($c['events_at'] ?? null) ? '<br><span class="small text-muted">' . $e(sprintf(__('Events read %s', 'sophosinfo'), (string) $c['events_at'])) . '</span>' : '')
+                    . ((string) ($c['events_reason'] ?? '') !== '' ? '<br><span class="small text-warning">' . $e(sprintf(__('Events: %s', 'sophosinfo'), (string) $c['events_reason'])) . '</span>' : '')
                     . '</td><td class="text-end text-nowrap">';
                 echo '<a class="btn btn-sm btn-outline-secondary me-1" href="' . $e(Html::getPrefixedUrl(self::CONNECTION_FORM . '?id=' . (int) $c['id'])) . '">' . _sx('button', 'Edit') . '</a>';
                 if ($can) {

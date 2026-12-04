@@ -48,7 +48,21 @@ $html = AssetSection::body([$ep([])], 1, $alerts, 12, '/alerts?kind=all', 7);
 check('alerts: "showing N of M" and a link out, no pager', str_contains($html, 'Showing 1 of 12') && str_contains($html, 'href="/alerts?kind=all"') && !str_contains($html, 'start='));
 check('alert text escaped', !str_contains($html, '<i>found</i>'));
 
+// ---- recent events (rc4)
+load_src('Sophos/Shape', 'Sophos/EndpointMapper', 'Sophos/EventMapper');
+$events = [
+    ['last_at' => '2026-12-04 09:31:00', 'first_at' => '2026-12-03 15:33:00', 'severity' => 'low', 'type' => 'Event::Endpoint::CoreUnauthorizedActionDetected', 'name' => 'Blocked <i>x</i>', 'repeat_count' => 1685],
+    ['last_at' => '2026-12-04 08:10:00', 'first_at' => '2026-12-04 08:10:00', 'severity' => 'high', 'type' => 'Event::Endpoint::ServiceNotRunning', 'name' => '', 'repeat_count' => 1],
+];
+$html = AssetSection::body([$ep([])], 1, [], 0, '/alerts', 7, $events);
+check('events: heading, repeat count with first time', str_contains($html, 'Recent events') && str_contains($html, '1685 times since 2026-12-03 15:33:00'));
+check('events: a single occurrence shows no count', !str_contains($html, '1 times'));
+check('events: no name falls back to the short type', str_contains($html, 'ServiceNotRunning'));
+check('events: name escaped', !str_contains($html, '<i>x</i>'));
+check('events: none read yet says so', str_contains(AssetSection::body([$ep([])], 1, [], 0, '/alerts', 7), 'No event read yet'));
+
 $src = (string) file_get_contents(SOPHOS_ROOT . '/src/AssetSection.php');
+check('events read entity-restricted and limited', str_contains($src, "Report::restrict('glpi_plugin_sophosinfo_events')") && str_contains($src, 'EventFold::KEEP'));
 check('section only on Computer, with the view right', str_contains($src, '!$item instanceof \Computer || !Session::haveRight(RightDefinition::VIEW, READ)'));
 check('section reads are entity-restricted', str_contains($src, "Report::restrict('e')") && str_contains($src, "Report::restrict('glpi_plugin_sophosinfo_alerts')"));
 check('section key and render callback', str_contains($src, "'key'    => 'endpoint'") && str_contains($src, "'GlpiPlugin\\Sophosinfo\\AssetSection::render'"));

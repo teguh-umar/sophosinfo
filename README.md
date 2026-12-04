@@ -17,7 +17,7 @@ to the suite and must stay identical in every suite plugin.
 | **Endpoints** | The cached endpoints, switched between **Servers**, **Workstations** and **All**, with filters (health, linked or not, not seen for N days, protection package), sort, paging and CSV export. |
 | **Coverage** | Computers with no Sophos endpoint; endpoints with no Computer; proposals and ambiguous endpoints with Accept / Reject / pick a Computer; endpoints not seen for N days; locked links that the data now contradicts; endpoints with no protection package; endpoints whose package is upgradable or no longer offered. Each list shows "N of M" and exports to CSV. |
 | **Alerts** | Open Sophos alerts (severity, category, type, raised at, endpoint, linked Computer), with the same Servers / Workstations / All switch. Display only. |
-| **Computer > ICT Tools tab > Sophos** | The linked endpoint(s): health, protection package, protection products and versions, tamper protection, isolation, online, group, last user, last seen, how it was linked; the newest alerts with a link to the Alerts page. |
+| **Computer > ICT Tools tab > Sophos** | The linked endpoint(s): health, protection package, protection products and versions, tamper protection, isolation, online, group, last user, last seen, how it was linked; the newest alerts with a link to the Alerts page; the recent events (the newest of each event type, repeats counted, 5 types at most). |
 | **Computer > Antivirus tab** | One row named **Sophos Central**: version = protection version, active = protected, up to date = seen within N days with healthy services, expiration = end date of the licence that covers this kind of endpoint. Signature version stays empty: the Sophos endpoint API does not report one. |
 | **Computer search** | Search options *Sophos health*, *Sophos last seen*, *Sophos link method* (ids 8400-8402), usable in saved searches. |
 
@@ -92,11 +92,19 @@ Per connection, everything is read first (endpoints, open alerts, licences), the
 failed or partial read keeps the previous copy untouched and records the reason; an empty answer never empties a
 non-empty copy. One connection's failure never stops the others.
 
+Then, per connection that synced, the new **events** are read from where the last run stopped. Sophos keeps events for
+24 hours, so a gap longer than that loses events. Per endpoint one row is kept per event type (newest occurrence,
+count since first seen), the 5 most recent types at most. A failure here is shown on Setup and does not fail the sync.
+
+A request that stalls (less than 1 KB/s for 30 s) is aborted, and a read that got no answer is tried twice more.
+
 ## Privacy
 
 - The client secret is encrypted with GLPI's key; the access token is kept in memory only.
 - Sophos data kept: hostname, OS, IP and MAC addresses, serial, group, the **last logged-on user** of each endpoint
-  as Sophos reports it, alerts (with their description) and licences. Users only see rows of the entities they can
+  as Sophos reports it, alerts (with their description), licences, and recent events (type, severity, times and
+  the message, which can name a file or an account). No user id, location, IP address or file hash is kept from
+  events. Users only see rows of the entities they can
   access.
 
 ## Development
@@ -114,7 +122,7 @@ python -I tools/build_zip.py # sophosinfov<version>.zip from an allowlist, with 
 
 `glpi_plugin_sophosinfo_connections`, `glpi_plugin_sophosinfo_connections_entities`, `glpi_plugin_sophosinfo_endpoints`,
 `glpi_plugin_sophosinfo_matches`, `glpi_plugin_sophosinfo_assets`, `glpi_plugin_sophosinfo_alerts`,
-`glpi_plugin_sophosinfo_licenses`, and its own rows in `glpi_items_antiviruses`.
+`glpi_plugin_sophosinfo_licenses`, `glpi_plugin_sophosinfo_events`, and its own rows in `glpi_items_antiviruses`.
 
 Uninstall removes these tables and its own Antivirus rows, with the plugin's rights, automatic action and settings.
 

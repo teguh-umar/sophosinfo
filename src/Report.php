@@ -420,7 +420,7 @@ final class Report
     {
         global $DB;
         return iterator_to_array($DB->request([
-            'SELECT' => ['id', 'name', 'entities_id', 'is_recursive', 'is_active', 'region_host', 'last_sync_status', 'last_sync_reason', 'last_sync_end', 'last_counts'],
+            'SELECT' => ['id', 'name', 'entities_id', 'is_recursive', 'is_active', 'region_host', 'last_sync_status', 'last_sync_reason', 'last_sync_end', 'last_counts', 'events_at', 'events_reason'],
             'FROM'   => Connection::TABLE,
             'WHERE'  => getEntitiesRestrictCriteria(Connection::TABLE, 'entities_id', '', true),
             'ORDER'  => ['name ASC'],

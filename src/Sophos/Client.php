@@ -33,6 +33,7 @@ final class Client
         '/endpoint/v1/endpoints',
         '/common/v1/alerts',
         '/licenses/v1/licenses',
+        '/siem/v1/events',
     ];
 
     public const PAGE_ENDPOINTS = 500;
@@ -42,16 +43,25 @@ final class Client
     public const TIMEOUT        = 120;
     /** TCP + TLS only, seconds: a blocked host fails fast and says so. */
     public const CONNECT_TIMEOUT = 15;
+    /** A transfer slower than LOW_SPEED_LIMIT bytes/s for LOW_SPEED_TIME s is aborted (a stalled connection), then retried. */
+    public const LOW_SPEED_LIMIT = 1024;
+    public const LOW_SPEED_TIME  = 30;
+    /** Extra attempts for a GET that failed without any HTTP answer (stall, reset, timeout). GETs only: they change nothing. */
+    public const GET_RETRIES = 2;
+    public const PAGE_EVENTS = 1000;
 
     /** @var callable(string, string, list<string>, ?string): array{status:int, body:string, error:string} */
     private $transport;
 
+    private int $retryDelayMs;
+
     /**
      * @param (callable(string $method, string $url, list<string> $headers, ?string $body): array{status:int, body:string, error:string})|null $transport
      */
-    public function __construct(?callable $transport = null)
+    public function __construct(?callable $transport = null, int $retryDelayMs = 2000)
     {
         $this->transport = $transport ?? [self::class, 'glpiTransport'];
+        $this->retryDelayMs = max(0, $retryDelayMs);
     }
 
     /** Short reason key for an HTTP status. */
@@ -186,6 +196,26 @@ final class Client
         }
     }
 
+    /**
+     * One page of SIEM events (the last 24 hours at most; Sophos keeps no more). Start with a time
+     * (`from_date`, unix seconds) or continue with the cursor of the previous page.
+     *
+     * @return array{items: list<array<mixed>>, next: string, more: bool}
+     */
+    public function eventsPage(#[SensitiveParameter] string $token, string $tenantId, string $region, string $cursor, int $fromDate): array
+    {
+        $q = $cursor !== '' ? ['limit' => self::PAGE_EVENTS, 'cursor' => $cursor] : ['limit' => self::PAGE_EVENTS, 'from_date' => $fromDate];
+        $data = $this->send('GET', self::url($region, '/siem/v1/events', $q), self::tenantHeaders($token, $tenantId), null, [$token]);
+        if (!is_array(Shape::get($data, 'items'))) {
+            throw new SophosException('Sophos events answer has an unexpected shape', 200, 'response');
+        }
+        return [
+            'items' => Shape::objects($data, 'items'),
+            'next'  => Shape::str($data, 'next_cursor', '', 4096),
+            'more'  => Shape::bool($data, 'has_more') === true,
+        ];
+    }
+
     /** @return list<array<mixed>> every open alert */
     public function alerts(#[SensitiveParameter] string $token, string $tenantId, string $region): array
     {
@@ -260,16 +290,28 @@ final class Client
     {
         // Host and path only (never the query, which may hold a page key): says which firewall rule to check.
         $where = (string) parse_url($url, PHP_URL_HOST) . (string) parse_url($url, PHP_URL_PATH);
-        try {
-            $res = ($this->transport)($method, $url, $headers, $body);
-        } catch (\Throwable $e) {
-            throw new SophosException('Sophos request to ' . $where . ' failed: ' . self::redact($e->getMessage(), ...$secrets), 0, 'transport');
+        // A GET that got no HTTP answer at all (a stalled or reset transfer) is tried again: it
+        // changes nothing at Sophos. An HTTP answer, even an error, is never retried here.
+        $attempts = $method === 'GET' ? 1 + self::GET_RETRIES : 1;
+        for ($try = 1; ; $try++) {
+            try {
+                $res = ($this->transport)($method, $url, $headers, $body);
+            } catch (\Throwable $e) {
+                $res = ['status' => 0, 'body' => '', 'error' => $e->getMessage()];
+            }
+            $status = (int) ($res['status'] ?? 0);
+            if ($status !== 0 || $try >= $attempts) {
+                break;
+            }
+            if ($this->retryDelayMs > 0) {
+                usleep($this->retryDelayMs * 1000 * $try);
+            }
         }
-        $status = (int) ($res['status'] ?? 0);
         $text = (string) ($res['body'] ?? '');
         if ($status === 0) {
             $err = self::redact(trim((string) ($res['error'] ?? '')), ...$secrets);
-            throw new SophosException('Sophos request to ' . $where . ' failed' . ($err !== '' ? ': ' . $err : ''), 0, 'transport');
+            throw new SophosException('Sophos request to ' . $where . ' failed'
+                . ($attempts > 1 ? ' (' . $attempts . ' attempts)' : '') . ($err !== '' ? ': ' . $err : ''), 0, 'transport');
         }
         if ($status !== 200) {
             throw new SophosException(self::redact(self::errorFrom($status, $text), ...$secrets), $status, self::reasonFor($status));
@@ -292,7 +334,8 @@ final class Client
         $msgerr = '';
         $curlError = '';
         $info = [];
-        $opts = [CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => self::TIMEOUT, CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT];
+        $opts = [CURLOPT_HTTPHEADER => $headers, CURLOPT_TIMEOUT => self::TIMEOUT, CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT,
+            CURLOPT_LOW_SPEED_LIMIT => self::LOW_SPEED_LIMIT, CURLOPT_LOW_SPEED_TIME => self::LOW_SPEED_TIME];
         if ($method === 'POST') {
             $opts[CURLOPT_POST] = true;
             $opts[CURLOPT_POSTFIELDS] = (string) $body;

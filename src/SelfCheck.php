@@ -22,6 +22,7 @@ final class SelfCheck
         'glpi_plugin_sophosinfo_assets'               => ['id', 'items_id', 'entities_id', 'itemantiviruses_id', 'endpoints_id'],
         'glpi_plugin_sophosinfo_alerts'               => ['id', 'connections_id', 'entities_id'],
         'glpi_plugin_sophosinfo_licenses'             => ['id', 'connections_id', 'entities_id'],
+        'glpi_plugin_sophosinfo_events'               => ['id', 'connections_id', 'entities_id'],
     ];
 
     /** @return array<string, callable(): void> */

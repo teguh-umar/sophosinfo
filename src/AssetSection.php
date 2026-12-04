@@ -76,8 +76,18 @@ final class AssetSection
             ]), false);
         }
 
+        $events = [];
+        if ($ids !== []) {
+            $events = iterator_to_array($DB->request([
+                'FROM'  => 'glpi_plugin_sophosinfo_events',
+                'WHERE' => ['endpoint_sophos_id' => $ids, Report::restrict('glpi_plugin_sophosinfo_events')],
+                'ORDER' => ['last_at DESC', 'id DESC'],
+                'LIMIT' => \GlpiPlugin\Sophosinfo\Sync\EventFold::KEEP,
+            ]), false);
+        }
+
         echo self::body($endpoints, $asset === null ? null : (int) $asset['endpoints_id'], $alerts, $alertTotal,
-            $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/alert.php?kind=all', Config::staleDays());
+            $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/alert.php?kind=all', Config::staleDays(), $events);
     }
 
     /**
@@ -85,8 +95,9 @@ final class AssetSection
      *
      * @param list<array<string, mixed>> $endpoints
      * @param list<array<string, mixed>> $alerts newest first, at most ALERT_LIMIT
+     * @param list<array<string, mixed>> $events newest first: one row per event type, repeats merged
      */
-    public static function body(array $endpoints, ?int $chosenEndpoint, array $alerts, int $alertTotal, string $alertsUrl, int $staleDays): string
+    public static function body(array $endpoints, ?int $chosenEndpoint, array $alerts, int $alertTotal, string $alertsUrl, int $staleDays, array $events = []): string
     {
         $e = static fn ($s): string => htmlescape((string) $s);
         $yn = static fn ($v): string => $v === null ? '-' : ((int) $v === 1 ? __s('Yes') : __s('No'));
@@ -166,6 +177,23 @@ final class AssetSection
                     $out .= '<tr><td class="text-nowrap">' . $e($a['raised_at'] ?? '-') . '</td><td class="' . match ((string) $a['severity']) {
                         'high' => 'text-danger', 'medium' => 'text-warning', default => 'text-muted',
                     } . '">' . $e($a['severity']) . '</td><td>' . $e($a['category']) . '</td><td class="small">' . $e($a['description']) . '</td></tr>';
+                }
+                $out .= '</tbody></table>';
+            }
+
+            $out .= '<h5 class="mt-3">' . __s('Recent events', 'sophosinfo') . '</h5>';
+            if ($events === []) {
+                $out .= '<p class="text-muted">' . __s('No event read yet. Sophos keeps events for 24 hours; each synchronisation reads the new ones.', 'sophosinfo') . '</p>';
+            } else {
+                $out .= '<p class="small text-muted">' . __s('The newest event of each type, newest first; repeats of a type are counted.', 'sophosinfo') . '</p>';
+                $out .= '<table class="table table-sm"><tbody>';
+                foreach ($events as $ev) {
+                    $n = (int) $ev['repeat_count'];
+                    $label = (string) ($ev['name'] ?? '') !== '' ? (string) $ev['name'] : \GlpiPlugin\Sophosinfo\Sophos\EventMapper::shortType((string) $ev['type']);
+                    $out .= '<tr><td class="text-nowrap">' . $e($ev['last_at'] ?? '-') . '</td><td class="' . match ((string) $ev['severity']) {
+                        'high' => 'text-danger', 'medium' => 'text-warning', default => 'text-muted',
+                    } . '">' . $e($ev['severity']) . '</td><td class="small">' . $e($label) . '</td><td class="text-nowrap small text-muted">'
+                        . ($n > 1 ? $e(sprintf(__('%1$d times since %2$s', 'sophosinfo'), $n, (string) ($ev['first_at'] ?? '-'))) : '') . '</td></tr>';
                 }
                 $out .= '</tbody></table>';
             }

@@ -17,6 +17,7 @@ final class ConnectionInput
     public const SERVER_OWNED = [
         'tenant_id', 'id_type', 'region_host',
         'last_sync_start', 'last_sync_end', 'last_sync_status', 'last_sync_reason', 'last_counts',
+        'events_cursor', 'events_at', 'events_reason',
     ];
 
     /** Sophos client ids are UUIDs; accept the general shape, never a URL or free text. */

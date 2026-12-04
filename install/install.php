@@ -33,6 +33,9 @@ function plugin_sophosinfo_schema_ddl(string $charset, string $collation): array
             `last_sync_status` VARCHAR(32) NOT NULL DEFAULT '',
             `last_sync_reason` TEXT NULL,
             `last_counts` VARCHAR(255) NOT NULL DEFAULT '',
+            `events_cursor` TEXT NULL,
+            `events_at` TIMESTAMP NULL DEFAULT NULL,
+            `events_reason` VARCHAR(500) NOT NULL DEFAULT '',
             `date_creation` TIMESTAMP NULL DEFAULT NULL,
             `date_mod` TIMESTAMP NULL DEFAULT NULL,
             PRIMARY KEY (`id`),
@@ -191,6 +194,28 @@ function plugin_sophosinfo_schema_ddl(string $charset, string $collation): array
             UNIQUE KEY `sophos` (`connections_id`, `sophos_id`),
             KEY `entities_id` (`entities_id`)
         ) $engine",
+
+        // 0.1.0-rc4: recent Sophos events per endpoint, one row per event type, repeats merged
+        // (repeat_count since first_at). Only the newest few types per endpoint are kept (EventFold::KEEP).
+        'glpi_plugin_sophosinfo_events' => "CREATE TABLE `glpi_plugin_sophosinfo_events` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `connections_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `entities_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `endpoint_sophos_id` VARCHAR(64) NOT NULL DEFAULT '',
+            `type` VARCHAR(128) NOT NULL DEFAULT '',
+            `name` TEXT NULL,
+            `severity` VARCHAR(16) NOT NULL DEFAULT '',
+            `repeat_count` INT UNSIGNED NOT NULL DEFAULT 0,
+            `first_at` TIMESTAMP NULL DEFAULT NULL,
+            `last_at` TIMESTAMP NULL DEFAULT NULL,
+            `last_event_id` VARCHAR(64) NOT NULL DEFAULT '',
+            `date_creation` TIMESTAMP NULL DEFAULT NULL,
+            `date_mod` TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `endpoint_type` (`connections_id`, `endpoint_sophos_id`, `type`),
+            KEY `endpoint_sophos_id` (`endpoint_sophos_id`),
+            KEY `entities_id` (`entities_id`)
+        ) $engine",
     ];
 }
 
@@ -208,6 +233,12 @@ function plugin_sophosinfo_schema_added_columns(): array
             'package_name'       => "VARCHAR(64) NOT NULL DEFAULT '' AFTER `is_protected`",
             'package_status'     => "VARCHAR(16) NOT NULL DEFAULT '' AFTER `package_name`",
             'is_package_offered' => 'TINYINT NULL DEFAULT NULL AFTER `package_status`',
+        ],
+        // 0.1.0-rc4: where the event step stopped (cursor), when it last read, and why it last failed.
+        'glpi_plugin_sophosinfo_connections' => [
+            'events_cursor' => 'TEXT NULL AFTER `last_counts`',
+            'events_at'     => 'TIMESTAMP NULL DEFAULT NULL AFTER `events_cursor`',
+            'events_reason' => "VARCHAR(500) NOT NULL DEFAULT '' AFTER `events_at`",
         ],
     ];
 }

@@ -5,8 +5,8 @@ require SOPHOS_ROOT . '/install/install.php';
 
 $ddl = plugin_sophosinfo_schema_ddl('utf8mb4', 'utf8mb4_unicode_ci');
 
-$expected = ['connections', 'connections_entities', 'endpoints', 'matches', 'assets', 'alerts', 'licenses'];
-check('seven tables, all glpi_plugin_sophosinfo_*',
+$expected = ['connections', 'connections_entities', 'endpoints', 'matches', 'assets', 'alerts', 'licenses', 'events'];
+check('eight tables, all glpi_plugin_sophosinfo_*',
     array_keys($ddl) === array_map(fn($t) => 'glpi_plugin_sophosinfo_' . $t, $expected));
 
 $bad_keys = $bad_dates = $bad_name = [];
@@ -19,8 +19,8 @@ foreach ($ddl as $table => $sql) {
             continue;
         }
         [$col, $type] = [$m[1], $m[2]];
-        // Keys: id and every *s_id / *_id column. sophos_id / endpoint_sophos_id / tenant_id / client_id are vendor strings.
-        $is_vendor = in_array($col, ['sophos_id', 'endpoint_sophos_id', 'tenant_id', 'client_id'], true);
+        // Keys: id and every *s_id / *_id column. sophos_id / endpoint_sophos_id / tenant_id / client_id / last_event_id are vendor strings.
+        $is_vendor = in_array($col, ['sophos_id', 'endpoint_sophos_id', 'tenant_id', 'client_id', 'last_event_id'], true);
         if (($col === 'id' || str_ends_with($col, '_id')) && !$is_vendor && !str_starts_with($type, 'INT UNSIGNED')) {
             $bad_keys[] = "$table.$col";
         }
@@ -34,7 +34,9 @@ check('every key column is INT UNSIGNED', $bad_keys === [], implode(', ', $bad_k
 check('every date is TIMESTAMP NULL, never DATETIME', $bad_dates === [], implode(', ', $bad_dates));
 
 $all = implode("\n", $ddl);
-check('charset and collation applied', substr_count($all, 'DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci') === 7);
+check('charset and collation applied', substr_count($all, 'DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci') === 8);
+check('events: one row per connection, endpoint and type', str_contains($ddl['glpi_plugin_sophosinfo_events'], 'UNIQUE KEY `endpoint_type` (`connections_id`, `endpoint_sophos_id`, `type`)'));
+check('events keep no user, location, IP or hash', !preg_match('~`(user_id|location|ip|source_info|appSha256|group)`~', $ddl['glpi_plugin_sophosinfo_events']));
 check('no sentinel default on a nullable link (computers_id NULL)',
     str_contains($ddl['glpi_plugin_sophosinfo_matches'], '`computers_id` INT UNSIGNED NULL DEFAULT NULL'));
 check('endpoints unique per connection and Sophos id',
@@ -52,7 +54,7 @@ check('raw JSON kept on endpoints, alerts, licences (C13)',
     str_contains($ddl['glpi_plugin_sophosinfo_endpoints'], '`raw` MEDIUMTEXT')
     && str_contains($ddl['glpi_plugin_sophosinfo_alerts'], '`raw` MEDIUMTEXT')
     && str_contains($ddl['glpi_plugin_sophosinfo_licenses'], '`raw` MEDIUMTEXT'));
-$entity_tables = ['connections', 'connections_entities', 'endpoints', 'matches', 'assets', 'alerts', 'licenses'];
+$entity_tables = ['connections', 'connections_entities', 'endpoints', 'matches', 'assets', 'alerts', 'licenses', 'events'];
 $no_entity = array_filter($entity_tables, fn($t) => !str_contains($ddl['glpi_plugin_sophosinfo_' . $t], 'KEY `entities_id` (`entities_id`)'));
 check('every table carries an indexed entities_id', $no_entity === [], implode(', ', $no_entity));
 check('the secret column exists and is TEXT (GLPIKey ciphertext)',

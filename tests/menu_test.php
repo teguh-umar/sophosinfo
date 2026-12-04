@@ -79,7 +79,7 @@ $answers = [
     ['status' => 0, 'body' => '', 'error' => 'Operation timed out after 120000 milliseconds with 0 bytes received'],
 ];
 $rec = [];
-$r = TestConnection::run(3, '00000000-0000-4000-8000-000000000001', 'fake-secret', new Client($transport), static function (...$a) use (&$rec) { $rec[] = $a; });
+$r = TestConnection::run(3, '00000000-0000-4000-8000-000000000001', 'fake-secret', new Client($transport, 0), static function (...$a) use (&$rec) { $rec[] = $a; });
 check('test: region host unreachable is a failure naming the host', !$r['ok'] && str_contains($r['message'], 'api-xx01.central.sophos.com')
     && str_contains($r['message'], 'transport') && !str_contains($r['message'], 'Connected'));
 check('test: whoami facts still recorded when the region host fails', count($rec) === 1);

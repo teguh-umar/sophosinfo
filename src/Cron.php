@@ -10,6 +10,7 @@ use GlpiPlugin\Sophosinfo\Sophos\EndpointMapper;
 use GlpiPlugin\Sophosinfo\Sophos\LicenseMapper;
 use GlpiPlugin\Sophosinfo\Sophos\SophosException;
 use GlpiPlugin\Sophosinfo\Sync\CacheDiff;
+use GlpiPlugin\Sophosinfo\Sync\Events;
 use GlpiPlugin\Sophosinfo\Sync\MatchService;
 use GlpiPlugin\Sophosinfo\Sync\Store;
 
@@ -24,6 +25,8 @@ use GlpiPlugin\Sophosinfo\Sync\Store;
  * - An empty endpoint (or licence) list onto a non-empty cache is refused (a credential that lost
  *   access can answer an empty list).
  * - The Antivirus pass runs once after all connections, over every connection's links.
+ * - The event step (rc4) runs after a connection synced, on its own: its failure is recorded as
+ *   events_reason and never turns the sync into a failure.
  * - No entity restriction from a session: cron has none. Each connection's scope is its own.
  * - The log holds counts and connection names only, never a hostname, a person or a secret.
  */
@@ -45,9 +48,10 @@ final class Cron
      * @param (callable(array<string, mixed> $conn): array{who: array, endpoints: list<array>, alerts: list<array>, licenses: list<array>})|null $fetch
      *        tests inject one; production reads Sophos
      * @param (callable(): array<string, int>)|null $avPass tests inject one; production runs AvWriter
+     * @param (callable(array<string, mixed> $conn): array<string, int>)|null $events tests inject one; production runs Events::run
      * @return int 1 when at least one connection synced, 0 otherwise
      */
-    public static function cronSync(\CronTask $task, ?callable $fetch = null, ?callable $avPass = null): int
+    public static function cronSync(\CronTask $task, ?callable $fetch = null, ?callable $avPass = null, ?callable $events = null): int
     {
         global $DB;
 
@@ -74,6 +78,19 @@ final class Cron
                 $reason = self::reasonOf($e);
                 Connection::recordSync($id, 'failed', $reason, null, date('Y-m-d H:i:s'));
                 $task->log(sprintf('%s: FAILED - %s', (string) $conn['name'], $reason));
+                continue;
+            }
+            try {
+                $n = ($events ?? [Events::class, 'run'])($conn);
+                $task->log(sprintf('%s: events %s', (string) $conn['name'], self::countLine($n)));
+            } catch (\Throwable $e) {
+                // Kept on the connection as events_reason; the sync itself stays ok.
+                $reason = self::reasonOf($e);
+                try {
+                    Events::recordFailure($id, $reason);
+                } catch (\Throwable) {
+                }
+                $task->log(sprintf('%s: events FAILED - %s', (string) $conn['name'], $reason));
             }
         }
 

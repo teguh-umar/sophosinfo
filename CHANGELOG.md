@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.0-rc4 (unreleased)
+
+Recent Sophos events per Computer, and requests that survive a stalled transfer.
+
+- **Events.** After each connection's sync, its new SIEM events (`/siem/v1/events`, read-only) are read from where
+  the last run stopped (cursor). Sophos keeps events for 24 hours only. Per endpoint the plugin keeps one row per
+  event type, with the newest occurrence and the number read since the row was created; only the 5 most recent types
+  stay. This way one noisy type (on the first tenant, 1,685 "unauthorized action" events from one endpoint in
+  18 hours) cannot hide the others.
+  - Shown on the Computer's Sophos section as **Recent events**.
+  - Stored: type, message, severity, times, count. Not stored: user, location, IP or file hash.
+  - A failure of the event step is shown on Setup and never fails the sync. At most 30 pages (30,000 events) per run;
+    the rest is read by the next run.
+- **Stalled transfers.** A request that has not received 1 KB/s for 30 s is aborted (it used to wait up to the full
+  timeout). A GET that got no HTTP answer at all is tried twice more. On the first tenant one page stopped after
+  1,613 of 637,508 bytes; the rc1 sync timeout was probably the same thing. An HTTP error is never retried, and the
+  token request is never retried.
+- New table `glpi_plugin_sophosinfo_events` and three columns on connections (`events_cursor`, `events_at`,
+  `events_reason`), added by `install --force`.
+
 ## 0.1.0-rc3 (unreleased)
 
 The protection package Sophos assigns to each endpoint (its licence package, such as "XDR" or "XDR Sensor"), read
