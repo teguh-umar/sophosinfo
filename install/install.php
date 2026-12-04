@@ -103,6 +103,7 @@ function plugin_sophosinfo_schema_ddl(string $charset, string $collation): array
             `status` VARCHAR(16) NOT NULL DEFAULT 'none',
             `candidates` VARCHAR(255) NOT NULL DEFAULT '',
             `is_locked` TINYINT NOT NULL DEFAULT 0,
+            `is_contradicted` TINYINT NOT NULL DEFAULT 0,
             `users_id_decided` INT UNSIGNED NULL DEFAULT NULL,
             `decided_at` TIMESTAMP NULL DEFAULT NULL,
             `date_creation` TIMESTAMP NULL DEFAULT NULL,
