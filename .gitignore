@@ -1,0 +1,9 @@
+# The user's notes file holds a live credential: never commit it.
+/Sophos
+
+# Build output and local tooling
+*.zip
+graphify-out/
+.graphifyignore
+.claude/
+CLAUDE.local.md
