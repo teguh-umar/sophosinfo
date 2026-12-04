@@ -12,3 +12,16 @@ First release candidate.
   antivirus rows are never touched.
 - Pages under ICT Tools > Sophos Info: Overview, Endpoints (Servers / Workstations / All), Coverage, Alerts.
 - "Sophos" section on the Computer's ICT Tools tab; Computer search options 8400-8402.
+- Setup > ICT Tools > Sophos Info: connections, Test connection (token + whoami only), options, licence coverage
+  (which licence covers servers / workstations), Sync now.
+- `tools/selfcheck.php`: rights, automatic action, tables, shared files, ownership of the Antivirus rows, and a
+  token + whoami per active connection.
+
+Differences from the design (2026-12-04):
+
+- The endpoint, coverage and alert lists are the plugin's own report tables, not core search, so the
+  Servers / Workstations switch, filters, paging and CSV share one entity-restricted query.
+- No free-text search box on the lists (firewall rule: fixed keys only); filter by health, link and last seen.
+- Not in this version: the read-only endpoint detail page (`endpoint.form.php`; the Computer section shows the same
+  record) and the dashboard cards. Tickets / Findings from alerts, SIEM events, organisation and partner
+  credentials and other itemtypes stay deferred as designed.
