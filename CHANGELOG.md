@@ -1,6 +1,17 @@
 # Changelog
 
-## 0.1.0-rc5 (unreleased)
+## 0.1.0 (2026-12-06)
+
+The first release. Its code is the code of 0.1.0-rc5, unchanged; this version only adds the user manual.
+
+- **User manual** (`docs/manual.md`, opened from ICT Tools > Sophos Info > Manual), in Indonesian.
+- **Checks passed by 0.1.0-rc5:**
+  - On the production server: the selfcheck passed 7 of 7, and a page crawl with a read-only account found no
+    broken page.
+  - On staging: an upgrade from rc4 with a page crawl passed.
+  - On the suite CI checks: hygiene, lint, tests and Semgrep passed.
+
+## 0.1.0-rc5 (2026-12-04)
 
 - **Platform filter** (Windows / Linux / macOS, from the endpoint's `os.platform`):
   - Endpoints: a filter, which combines with the others, and a CSV column.

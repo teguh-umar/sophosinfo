@@ -1,0 +1,294 @@
+# Sophos Info (`sophosinfo`) - Manual Penggunaan
+
+> Versi didokumentasikan: **0.1.0** · Status plugin: **0.1.0 (final)** · Disusun: 2026-12-06
+
+## 1. Ringkasan
+
+Plugin **Sophos Info** menghubungkan endpoint **Sophos Central** dengan aset **Computer** di GLPI. Plugin membaca endpoint, alert terbuka, lisensi, dan event dari Sophos Central, menyimpan salinan **baca-saja** di GLPI, lalu menampilkannya di halaman plugin dan di tab aset Computer. Plugin **tidak pernah menulis atau mengubah apa pun di Sophos Central**.
+
+Plugin dapat menjawab pertanyaan berikut:
+
+- Computer mana yang sudah memiliki endpoint Sophos, dan mana yang belum.
+- Endpoint Sophos mana yang belum cocok dengan Computer di GLPI.
+- Endpoint mana yang sehat, mencurigakan, bermasalah, atau sudah lama tidak terlihat.
+- Endpoint mana yang tidak punya protection package, atau paketnya perlu di-upgrade.
+- Lisensi mana yang menutup server, workstation, atau keduanya, dan kapan berakhir.
+
+Untuk setiap Computer yang tertaut, plugin memelihara **satu baris "Sophos Central"** pada tab inti **Antivirus**. Baris milik GLPI Agent tidak pernah disentuh.
+
+## 2. Navigasi & lokasi menu
+
+Buka **ICT Tools → Sophos Info**. Item menu yang tampil bergantung pada hak akses profil (lihat bagian 3).
+
+| Halaman | Kegunaan |
+|---|---|
+| **Overview** | Ringkasan **Servers** dan **Workstations**, lisensi, dan catatan cakupan entity |
+| **Endpoints** | Daftar endpoint Sophos dengan filter, urutan, paging, dan ekspor CSV |
+| **Coverage** | Daftar yang perlu ditinjau, keputusan pencocokan (Accept / Reject / link / Unlock), dan lisensi paket |
+| **Alerts** | Alert terbuka Sophos Central, hanya ditampilkan |
+| **Manual** | Manual ini |
+| **Settings and connections** | Koneksi, opsi, Licence coverage, dan sinkronisasi (perlu hak konfigurasi) |
+
+Pada item **Computer**, bagian **Sophos** tampil di tab aset bersama **ICT Tools** (lihat bagian 7).
+
+Pengaturan dibuka dari **Setup → ICT Tools → Sophos Info**, atau lewat ikon wrench pada **Setup → Plugins**. Pengguna yang punya hak plugin tetapi tidak punya hak Setup GLPI memakai item **Settings and connections** pada menu plugin.
+
+## 3. Hak akses
+
+Atur di **Administration → Profiles → (pilih profile) → tab Sophos Info**. Ada dua hak yang berdiri sendiri.
+
+| Label hak | Pilihan | Isi |
+|---|---|---|
+| **Configuration and link decisions** | **Read**, **Update** | Bagian Setup, koneksi, opsi, Test connection, Sync now, Licence coverage, dan keputusan pencocokan |
+| **Pages and Computer section** | **Read** | Halaman plugin, Manual, bagian Sophos pada Computer, dan search options Computer |
+
+Rincian per halaman, sesuai pemeriksaan di kode:
+
+| Tindakan | Hak yang diperlukan |
+|---|---|
+| Overview, Endpoints, Coverage, Alerts, Manual, bagian Sophos pada Computer | **Pages and Computer section** - **Read** |
+| Melihat Setup, daftar koneksi, dan halaman koneksi | **Configuration and link decisions** - **Read** |
+| Menyimpan opsi, menambah atau mengubah atau menghapus koneksi, **Test connection**, **Sync now**, menyimpan Licence coverage | **Configuration and link decisions** - **Update** |
+| Accept, Reject, link ke Computer, No Computer, Unlock | **Configuration and link decisions** - **Update** |
+
+Catatan:
+
+- Tidak ada bit **Create** atau **Delete** terpisah. Membuat koneksi baru dan menghapusnya memerlukan **Update**. Dengan hanya **Read**, form Setup tampil tetapi tombol aksinya tidak.
+- Tombol keputusan di **Coverage** hanya tampil bagi pengguna dengan **Update**.
+- Super-Admin menerima kedua hak. Hak GLPI biasa (entity, Computer) tetap berlaku: pengguna hanya melihat data pada entity yang dapat diaksesnya.
+
+## 4. Pengaturan
+
+### Prasyarat
+
+- Kredensial API Sophos Central tingkat **tenant** dengan peran **Service Principal Read-Only**, dibuat di Sophos Central pada **Global Settings > API Credentials Management**. Kredensial tingkat organisation atau partner **tidak didukung**.
+- HTTPS keluar (port 443) dari server GLPI ke:
+  - `id.sophos.com`
+  - `api.central.sophos.com`
+  - host **data region** tenant, `api-<region>.central.sophos.com`. Nama persisnya ditampilkan oleh **Test connection**.
+- GLPI 11.0 sampai 11.99 dan PHP 8.2 atau lebih baru.
+
+### Koneksi
+
+Satu koneksi mewakili satu tenant Sophos Central. Tambahkan dari **Setup → ICT Tools → Sophos Info**, bagian **Add a connection** (isi **Name**, **Owner entity**, **Client ID**, **Client secret**), lalu buka halaman koneksi untuk mengatur entity lain.
+
+| Field | Keterangan |
+|---|---|
+| **Name** | Nama pembeda koneksi |
+| **Owner entity** | Entity pemilik koneksi; menentukan juga cakupan pencocokan (lihat peringatan di bawah) |
+| **Child entities** | Bila dicentang, entity di bawah owner ikut dicakup |
+| **Added entities** | Entity tambahan di luar owner; tiap baris dapat disertai "Child entities". Computer di entity ini ikut dicocokkan pada sinkronisasi berikutnya |
+| **Active** | Koneksi nonaktif tidak disinkronkan |
+| **Client ID** | ID kredensial API (huruf, angka, dan tanda hubung) |
+| **Client secret** | Secret kredensial. Disimpan terenkripsi dan **tidak pernah ditampilkan lagi**; field menampilkan "Stored - leave blank to keep". **Kosongkan untuk mempertahankan secret yang tersimpan** |
+
+Alamat tenant dan data region tidak diketik; keduanya dibaca dari Sophos (whoami) dan ditampilkan sebagai **Data region**.
+
+> **PERINGATAN - cakupan entity.** Endpoint hanya dicocokkan dengan Computer **di dalam entity koneksi** (owner entity, child entities bila dicentang, dan Added entities). Jika koneksi dimiliki sub-entity, misalnya `Root > Unit A`, Computer di entity lain **tidak pernah ditautkan**, dan sebagian besar workstation tampak **tidak tertaut**.
+>
+> Rekomendasi: pilih **Owner entity = Root Entity** dengan **Child entities** dicentang, atau tambahkan entity yang diperlukan pada **Added entities**.
+
+### Test connection
+
+Tombol **Test connection** ada di tiap baris koneksi (perlu hak **Update**). Tes memperoleh token, membaca whoami, lalu membaca satu endpoint dari host data region. Hasil berhasil berbunyi "Connected: Sophos ..., data region ...".
+
+Pesan **"Signed in, but the data region host ... could not be read"** berarti login berhasil (`id.sophos.com` dan `api.central.sophos.com` terjangkau), tetapi host data region yang disebut pada pesan tidak dapat dibaca. Sinkronisasi membutuhkan HTTPS keluar ke host itu: minta aturan firewall atau proxy diizinkan untuk host tersebut.
+
+### Opsi
+
+Bagian **Settings**:
+
+| Opsi | Keterangan |
+|---|---|
+| **Days before an endpoint counts as not seen** | 1 sampai 365 hari. Endpoint yang lebih lama tidak terlihat masuk daftar Coverage dan baris Antivirus-nya ditandai tidak up to date |
+| **Propose links found by IP address only** | Mengaktifkan proposal berdasarkan IP. IP tidak pernah menautkan otomatis |
+| **More placeholder serial numbers to ignore** | Satu serial per baris (maksimal 50 baris, 64 karakter). Serial umum seperti "To be filled by O.E.M." selalu diabaikan |
+| **Manufacturer of the Antivirus row** | Manufacturer pada baris Antivirus; pilihan kosong berarti "Automatic: a Manufacturer named "Sophos", if any" |
+
+### Licence coverage
+
+Tabel **Licence coverage** menampilkan tiap lisensi (**Product**, **Ends**, **Covers**). Pilihan **Covers**: **Default from the name**, **Workstations**, **Servers**, **Both**, **Neither**. Default diambil dari nama produk ("Server"). Pilihan manual dipertahankan oleh setiap sinkronisasi; pilih "Default from the name" untuk melepasnya. Tanggal akhir lisensi yang menutup jenis endpoint dipakai sebagai expiration pada baris Antivirus; hasilnya mengikuti sinkronisasi berikutnya.
+
+### Sync now
+
+**Sync now** (bagian **Synchronisation**) **hanya mengantrekan** automatic action **Sync**. Sinkronisasi berjalan pada tick automatic actions berikutnya, bukan di halaman itu. Bila automatic action nonaktif, muncul peringatan agar mengaktifkannya di **Setup → Automatic actions**.
+
+### Status sinkronisasi pada daftar koneksi
+
+Kolom **Last synchronisation** menampilkan **OK**, **Failed** (disertai alasan), **Running**, atau **Never**, ditambah ringkasan jumlah. Dua baris tambahan berkaitan dengan event:
+
+- **Events read ...**: waktu pembacaan event terakhir yang berhasil.
+- **Events: ...**: alasan bila langkah event gagal atau dilewati. Kegagalan langkah event **tidak** menggagalkan sinkronisasi utama.
+
+## 5. Panduan penggunaan
+
+### Cakupan entity dan tempat data dihitung
+
+Selain peringatan pada bagian 4, perhatikan bagaimana record dicatat ke entity:
+
+- Endpoint yang **tertaut** mengikuti entity **Computer**-nya.
+- Endpoint yang **tidak tertaut** dan **lisensi** mengikuti entity **pemilik koneksi**.
+
+Karena itu angka pada Overview, Endpoints, dan Coverage mengikuti entity aktif pengguna. Untuk melihat seluruh tenant, bekerja dari entity pemilik koneksi dengan **sub-entities** disertakan. Angka yang tampak berkurang setelah berpindah entity bukan kehilangan data. Overview menuliskan catatan ini di halamannya.
+
+### Urutan pencocokan
+
+Plugin mencocokkan endpoint dengan Computer dalam urutan berikut:
+
+1. **Hostname**: nama pendek, tidak peka huruf besar-kecil.
+2. **Serial number**: serial placeholder diabaikan.
+3. **MAC address**: MAC yang dipakai beberapa Computer diabaikan.
+4. **IP address**: hanya **proposal**, bukan tautan otomatis.
+
+Endpoint yang cocok dengan beberapa Computer **tidak** ditautkan diam-diam; endpoint ini ambigu dan perlu dipilih manual di **Coverage**.
+
+### Keputusan di Coverage
+
+Pada daftar **Proposals and ambiguous**, pengguna dengan hak **Update** melihat tombol:
+
+- **Accept**: menerima proposal.
+- **Reject**: menolak proposal.
+- **Link to ...** (atau pilihan Computer lalu **Link**): memilih Computer untuk endpoint ambigu atau tanpa tautan.
+- **No Computer**: melepas tautan (unmap).
+- **Unlock**: melepas kunci keputusan; sinkronisasi berikutnya menautkan endpoint itu lagi.
+
+Accept, Reject, pilih Computer, dan unmap **mengunci** keputusan: sinkronisasi berikutnya tidak menimpanya. Computer yang dipilih harus dapat dibaca pengguna dan berada di dalam cakupan entity koneksi. Daftar **Locked links to check** memuat tautan terkunci yang kini bertentangan dengan data terbaru (misalnya hostname berubah); tautan itu tetap seperti yang diputuskan sampai diubah. Baris Antivirus mengikuti keputusan pada sinkronisasi berikutnya.
+
+### Overview
+
+Dua blok, **Servers** dan **Workstations**, masing-masing berisi:
+
+- **Endpoints in Sophos** (total) dan **Platform** (Windows, Linux, macOS; menaut ke daftar terfilter).
+- **With protection installed** (protected), **Linked to a GLPI Computer**, dan **Not linked**.
+- **Health**: good, suspicious, bad, unknown.
+- **Protection package**: jumlah per paket dan status.
+- **Open alerts** dan **Licence** (akhir lisensi, atau "none chosen - see Setup").
+
+Di atasnya ada bagian **Licences** (kuota terpakai, tanggal akhir, sisa hari) dan catatan cakupan entity. Bila tidak ada lisensi pada entity aktif, halaman menyarankan berpindah ke entity pemilik koneksi.
+
+### Endpoints
+
+Saklar **Servers / Workstations / All**. Filter: **Platform**, **Health**, **Link** (linked to a Computer, not linked, not seen for N days), dan **Package** (none assigned, upgradable, no longer offered); filter dapat digabung, dan **Clear filters** mengosongkannya. Kolom dapat diurutkan, daftar dibagi per halaman, dan **Export CSV (whole list)** mengekspor seluruh daftar.
+
+**Tidak ada kotak pencarian teks bebas**, dengan sengaja, karena aturan firewall (WAF) di lingkungan ini memblokir teks bebas pada permintaan.
+
+### Coverage
+
+Setiap daftar menampilkan "N of M", dan ekspor CSV. Daftar endpoint dapat difilter **Platform**, dan saklar Servers / Workstations / All berlaku. Daftarnya:
+
+| Daftar | Isi |
+|---|---|
+| **Computers without Sophos** | Computer (bukan deleted, bukan template) yang tidak tertaut ke endpoint. Proposal tidak dihitung sebagai tautan |
+| **Endpoints without a Computer** | Endpoint Sophos tanpa Computer yang ditemukan lewat hostname, serial, MAC, atau IP |
+| **Proposals and ambiguous** | Proposal IP dan endpoint ambigu; tempat keputusan dibuat |
+| **Not seen for N days** | Endpoint yang lama tidak terlihat |
+| **Locked links to check** | Tautan terkunci yang bertentangan dengan data terbaru |
+| **No protection package** | Endpoint tanpa protection package; tetapkan paket di Sophos Central |
+| **Package to upgrade** | Endpoint yang paketnya "upgradable" (misalnya paket sensor saja) atau sudah tidak ditawarkan tenant |
+
+### Alerts
+
+Alert terbuka seperti yang dicatat Sophos Central: **Raised**, **Severity**, **Category**, **Description**, **Endpoint**, **GLPI Computer**. Ada saklar Servers / Workstations / All (**All** mencakup alert tingkat tenant tanpa endpoint), filter **Severity**, dan ekspor CSV. Halaman ini **hanya menampilkan**; penanganan alert dilakukan di Sophos Central.
+
+## 6. Automatic actions
+
+Automatic action **Sync** ("Synchronise Sophos Central endpoints, alerts and licences") berjalan **tiap jam** pada mode external.
+
+- Sinkronisasi bersifat **semua atau tidak sama sekali per koneksi**: endpoint, alert, dan lisensi dibaca lebih dulu, lalu diterapkan dalam satu transaksi. Bila pembacaan gagal atau tidak lengkap, salinan sebelumnya **dipertahankan**.
+- Kegagalan satu koneksi tidak menghentikan koneksi lain.
+- Setelah data utama berhasil, **event** dibaca dari posisi terakhir (cursor). Sophos menyimpan event hanya **24 jam**; jeda lebih dari itu membuat event yang terlewat hilang dan tidak dapat dipulihkan. Maksimal 30 halaman (30.000 event) per run; sisanya dibaca run berikutnya.
+- Permintaan yang macet (kurang dari 1 KB/s selama 30 detik) dibatalkan. Permintaan GET yang tidak mendapat jawaban HTTP dicoba ulang dua kali. Error HTTP dan permintaan token tidak dicoba ulang. Koneksi dibatasi 15 detik dan total 120 detik.
+
+## 7. Integrasi dan data
+
+### Tab Antivirus
+
+Pada setiap Computer yang tertaut, plugin memelihara satu baris **Sophos Central**:
+
+| Kolom | Nilai |
+|---|---|
+| **Version** | Versi protection (produk) pada endpoint |
+| **Active** | Terisi bila endpoint **protected** (protection terpasang) |
+| **Up to date** | Terisi bila endpoint terlihat dalam N hari terakhir **dan** service-nya sehat |
+| **Expiration** | Tanggal akhir lisensi yang menutup jenis endpoint itu (server atau workstation); kosong bila lisensi perpetual atau tidak ada |
+| **Signature version** | **Selalu kosong**, karena API Sophos tidak menyediakan versi signature |
+
+Baris dihapus bila Computer tidak lagi tertaut. Baris dari **GLPI Agent tidak pernah disentuh**. Bila beberapa endpoint tertaut ke satu Computer (mesin yang di-image ulang atau di-clone), baris mengikuti endpoint yang terakhir terlihat.
+
+### Protection package
+
+Protection package adalah paket lisensi Sophos yang ditetapkan pada endpoint, misalnya **XDR** atau **XDR Sensor**. Status: **assigned**, **upgradable**, **unassigned** (ditampilkan "none assigned"). Paket yang tidak lagi dapat ditetapkan tenant diberi tanda **no longer offered**. Paket tampil di Endpoints, Coverage, Overview, dan bagian Sophos pada Computer.
+
+### Bagian Sophos pada Computer
+
+Tab **ICT Tools** pada Computer, bagian **Sophos**, menampilkan untuk tiap endpoint tertaut (dengan cara tautnya: by hostname, by serial number, by MAC address, by IP address accepted by a person, atau by a person, serta tanda "locked"):
+
+- **Health** (dengan threats dan services), **Services not running**
+- **Protection** (installed / not installed) dan versinya
+- **Protection package**, **Products**
+- **Tamper protection**, **Isolation**, **Online**
+- **Last seen**, **Operating system**
+- **Sophos group** dan user login terakhir
+- **Note** bila Sophos menandai endpoint sebagai cloned
+- **Open alerts**: lima alert terbaru, dengan tautan **All alerts**
+- **Recent events**: **maksimal 5 tipe event**, satu baris per tipe dengan kejadian terbaru, dan keterangan "N times since ..." bila tipe itu berulang
+
+Bila belum ada endpoint tertaut, bagian ini menyarankan membuka Sophos Info → Coverage.
+
+### Search options Computer
+
+- **Sophos - Health**
+- **Sophos - Last seen**
+- **Sophos - Link method**
+
+### Privasi dan data yang disimpan
+
+Plugin menyimpan salinan data berikut: endpoint (hostname, OS, serial, IP/MAC untuk pencocokan, health, produk, group, **last logged-on user**, waktu terakhir terlihat), alert, lisensi, dan event. Untuk event yang disimpan: tipe, **pesan**, severity, waktu, dan jumlah. **Tidak disimpan** dari event: user id, IP, lokasi, dan file hash. Client secret disimpan terenkripsi dan tidak pernah ditampilkan.
+
+## 8. Instalasi & upgrade
+
+Persyaratan: GLPI **11.0** sampai **11.99**, PHP **8.2** atau lebih baru.
+
+**Instal dan upgrade hanya lewat console.** Jangan upgrade dari antarmuka web. Di server GLPI, sebagai user web, jalankan berurutan dan berturut-turut:
+
+```bash
+php bin/console glpi:plugin:install sophosinfo --force
+php bin/console glpi:plugin:activate sophosinfo
+php bin/console cache:clear
+```
+
+`install --force` adalah jalur upgrade: hanya menambah tabel dan kolom yang kurang, tidak menghapus data. `cache:clear` diperlukan bila template berubah. Setelah itu, periksa instalasi:
+
+```bash
+php plugins/sophosinfo/tools/selfcheck.php
+```
+
+Selfcheck memeriksa hak, automatic action, tabel, file bersama suite, kepemilikan baris Antivirus, dan untuk tiap koneksi aktif: token, whoami, serta satu pembacaan endpoint dari host data region.
+
+Setelah pemasangan: buat koneksi (bagian 4), jalankan **Test connection**, aktifkan automatic action **Sync** bila perlu, lalu tunggu atau gunakan **Sync now**. Uninstall menghapus tabel plugin dan baris Antivirus miliknya.
+
+## 9. Troubleshooting
+
+**Timeout, atau Test connection menyebut host data region tidak terbaca.** Login berhasil tetapi pembacaan tenant terhambat. Periksa bahwa `api-<region>.central.sophos.com:443` (host yang disebut pada pesan) diizinkan di firewall dan proxy, dan DNS-nya dapat di-resolve. Pesan kegagalan menyebut host dan path, bukan query.
+
+**Hanya sedikit workstation yang tertaut.** Hampir pasti karena cakupan entity: koneksi dimiliki sub-entity sehingga Computer di entity lain tidak pernah dicocokkan. Ubah **Owner entity** menjadi **Root Entity** dengan **Child entities**, atau tambahkan entity pada **Added entities**; tautan baru muncul pada sinkronisasi berikutnya.
+
+**Lisensi kosong ketika melihat dari sub-entity.** Lisensi milik entity pemilik koneksi. Pindah ke entity itu (dengan sub-entities) untuk melihatnya; Overview menyarankan hal yang sama.
+
+**Signature version kosong.** Memang selalu kosong: API Sophos tidak menyediakannya.
+
+**Endpoint ambigu.** Buka **Coverage → Proposals and ambiguous** dan pilih Computer yang benar; keputusan terkunci.
+
+**Proposal IP tidak muncul.** Pastikan **Propose links found by IP address only** aktif dan endpoint belum tertaut atau ditolak.
+
+**Paket atau tanggal lisensi tampak salah.** Tinjau **Licence coverage**; default berasal dari nama produk.
+
+**Sinkronisasi tidak berjalan.** Periksa automatic action **Sync** (aktif, mode external) dan cron GLPI. **Sync now** hanya mengantrekan.
+
+**Menu tidak muncul.** Logout lalu login lagi setelah aktivasi; periksa hak pada bagian 3.
+
+## 10. Status verifikasi
+
+Versi yang didokumentasikan adalah **0.1.0** (final). Isinya sama dengan release candidate **0.1.0-rc5**, yang terpasang di instance produksi: `tools/selfcheck.php` lulus **7 dari 7** pemeriksaan, dan penelusuran halaman memakai akun baca-saja tidak menemukan halaman yang rusak.
+
+Belum tersedia pada versi ini: kredensial organisation atau partner, halaman detail endpoint, kartu dashboard, pembuatan tiket atau finding dari alert, dan tipe item selain Computer.
