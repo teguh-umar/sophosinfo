@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1-rc1 (unreleased)
+
+- **Setup > Licence coverage: the message for an empty list.** It said "No licence has been read yet" whenever
+  no licence was visible. A user working from a sub-entity could then think the licences had never been read,
+  although the sync had read them: licences belong to the entity that owns their connection. The page now says
+  "No licence in the active entities…", the same as the Overview has said since 0.1.0-rc5.
+
 ## 0.1.0 (2026-12-06)
 
 The first release. Its code is the code of 0.1.0-rc5, unchanged; this version only adds the user manual.

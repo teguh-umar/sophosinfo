@@ -57,6 +57,8 @@ check('coverage: known values locked, auto releases, junk and foreign ids droppe
 check('Setup section order 95, own right', SuiteConfig::ORDER === 95 && str_contains((string) file_get_contents(SOPHOS_ROOT . '/src/SuiteConfig.php'), 'Session::haveRight(RightDefinition::CONFIG, READ)'));
 $sc = (string) file_get_contents(SOPHOS_ROOT . '/src/SuiteConfig.php');
 check('Setup never renders the secret', !str_contains($sc, "['client_secret']") && !str_contains($sc, '->secret()'));
+check('Setup licence coverage: empty list blames the entity scope, not the sync (0.1.1)',
+    str_contains($sc, 'No licence in the active entities') && !str_contains($sc, 'No licence has been read yet'));
 
 // ---- TestConnection
 $answers = [

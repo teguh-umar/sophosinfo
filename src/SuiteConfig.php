@@ -145,7 +145,7 @@ final class SuiteConfig
         echo '<h4 class="h5">' . __s('Licence coverage', 'sophosinfo') . '</h4>';
         echo '<p class="form-text">' . __s('Which licence covers workstations and which covers servers decides the expiration date written on each Antivirus row. The default comes from the product name ("Server"); a choice made here is kept by every synchronisation.', 'sophosinfo') . '</p>';
         if ($licenses === []) {
-            echo '<p class="text-muted">' . __s('No licence has been read yet.', 'sophosinfo') . '</p>';
+            echo '<p class="text-muted">' . __s('No licence in the active entities. Licences belong to the entity that owns their connection: switch to that entity to see them.', 'sophosinfo') . '</p>';
         } else {
             echo $open(self::ACTION);
             echo '<table class="table table-sm align-middle"><thead><tr><th>' . __s('Product', 'sophosinfo') . '</th><th>' . __s('Ends', 'sophosinfo') . '</th><th>' . __s('Covers', 'sophosinfo') . '</th></tr></thead><tbody>';
