@@ -4,7 +4,7 @@ require __DIR__ . '/bootstrap.php';
 
 $src = (string) file_get_contents(SOPHOS_ROOT . '/setup.php');
 
-check('version is 0.1.1-rc1', preg_match("~define\('PLUGIN_SOPHOSINFO_VERSION',\s*'0\.1\.1-rc1'\)~", $src) === 1);
+check('version is 0.1.1', preg_match("~define\('PLUGIN_SOPHOSINFO_VERSION',\s*'0\.1\.1'\)~", $src) === 1);
 check('author is Teguh DHAMAR (charter §1)', str_contains($src, "'author'       => 'Teguh DHAMAR'"));
 check('licence GPL-3.0-or-later', str_contains($src, "'license'      => 'GPL-3.0-or-later'"));
 check('csrf_compliant', str_contains($src, "\$PLUGIN_HOOKS['csrf_compliant']['sophosinfo'] = true;"));

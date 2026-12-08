@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.1-rc1 (unreleased)
+## 0.1.1 (2026-12-08)
+
+Its code is the code of 0.1.1-rc1, unchanged. 0.1.1-rc1 was installed on the production server before this release.
 
 - **Setup > Licence coverage: the message for an empty list.** It said "No licence has been read yet" whenever
   no licence was visible. A user working from a sub-entity could then think the licences had never been read,
