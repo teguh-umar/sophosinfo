@@ -8,7 +8,7 @@
  * @license GPL-3.0-or-later
  */
 
-define('PLUGIN_SOPHOSINFO_VERSION', '0.1.1');
+define('PLUGIN_SOPHOSINFO_VERSION', '0.1.2-rc1');
 define('PLUGIN_SOPHOSINFO_MIN_GLPI', '11.0');
 define('PLUGIN_SOPHOSINFO_MAX_GLPI', '11.99.99');
 

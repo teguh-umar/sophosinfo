@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2-rc1 (unreleased)
+
+- **"Seen within N days" filter** (1, 7, 30 or 90 days), the opposite of "not seen for N days":
+  - Endpoints: a filter, which combines with the others, CSV included.
+  - Coverage: on every endpoint list, next to the platform filter. On **Endpoints without a Computer** it gives the
+    machines Sophos still sees but GLPI has no Computer for, which is the work list for the GLPI Agent rollout.
+  - An endpoint never seen is left out. Only the four day counts are accepted in the URL.
+
 ## 0.1.1 (2026-12-08)
 
 Its code is the code of 0.1.1-rc1, unchanged. 0.1.1-rc1 was installed on the production server before this release.

@@ -28,6 +28,8 @@ final class Report
     public const PACKAGE = ['unassigned', 'upgradable', 'retired'];
     /** Platform filter: request key => label. Compared with os_platform case-insensitively (Sophos says "macOS"). */
     public const PLATFORM = ['windows' => 'Windows', 'linux' => 'Linux', 'macos' => 'macOS'];
+    /** "Seen within N days" filter: the only day counts the URL may carry (0.1.2). */
+    public const SEEN = ['1', '7', '30', '90'];
 
     /** Sortable columns: request key => SQL column. */
     public const ENDPOINT_SORT = [
@@ -50,7 +52,7 @@ final class Report
     /**
      * Fixed-key filters from the query string; anything unknown is dropped (WAF-safe, no free text).
      *
-     * @return array{health: string, link: string, stale: string, package: string, platform: string, severity: string, sort: string, dir: string}
+     * @return array{health: string, link: string, stale: string, seen: string, package: string, platform: string, severity: string, sort: string, dir: string}
      */
     public static function filters(array $get, array $sortKeys, string $defaultSort): array
     {
@@ -59,6 +61,7 @@ final class Report
             'health'   => in_array($get['health'] ?? '', self::HEALTH, true) ? (string) $get['health'] : '',
             'link'     => in_array($get['link'] ?? '', self::LINK, true) ? (string) $get['link'] : '',
             'stale'    => ($get['stale'] ?? '') === '1' ? '1' : '',
+            'seen'     => self::seenKey($get['seen'] ?? null),
             'package'  => in_array($get['package'] ?? '', self::PACKAGE, true) ? (string) $get['package'] : '',
             'platform' => self::platformKey($get['platform'] ?? null),
             'severity' => in_array($get['severity'] ?? '', self::SEVERITY, true) ? (string) $get['severity'] : '',
@@ -79,7 +82,7 @@ final class Report
      * @param array{health: string, link: string, stale: string} $f
      * @return array<int|string, mixed>
      */
-    public static function endpointWhere(string $kind, array $f, string $staleCut): array
+    public static function endpointWhere(string $kind, array $f, string $staleCut, ?int $now = null): array
     {
         $where = [];
         $k = Kind::endpointCriteria($kind, 'e.');
@@ -107,7 +110,17 @@ final class Report
         if ($f['stale'] === '1') {
             $where[] = ['OR' => [['e.last_seen_at' => null], ['e.last_seen_at' => ['<', $staleCut]]]];
         }
+        if (($f['seen'] ?? '') !== '') {
+            // Never seen (NULL) is not "seen within": the comparison drops it.
+            $where[] = ['e.last_seen_at' => ['>=', self::staleCut($now ?? time(), (int) $f['seen'])]];
+        }
         return $where;
+    }
+
+    /** A known "seen within" day count, or ''. */
+    public static function seenKey(mixed $v): string
+    {
+        return is_string($v) && in_array($v, self::SEEN, true) ? $v : '';
     }
 
     /** A known platform key, or ''. */
@@ -404,14 +417,14 @@ final class Report
      *
      * @return array{rows: list<array<string, mixed>>, total: int, all: int}
      */
-    public static function coverageList(string $list, string $kind, string $staleCut, int $start, ?int $limit = self::PAGE_SIZE, string $platform = ''): array
+    public static function coverageList(string $list, string $kind, string $staleCut, int $start, ?int $limit = self::PAGE_SIZE, string $platform = '', string $seen = ''): array
     {
         global $DB;
-        $f = ['health' => '', 'link' => '', 'stale' => '', 'platform' => self::platformKey($platform), 'sort' => 'hostname', 'dir' => 'asc'];
+        $f = ['health' => '', 'link' => '', 'stale' => '', 'seen' => self::seenKey($seen), 'platform' => self::platformKey($platform), 'sort' => 'hostname', 'dir' => 'asc'];
         $extra = match ($list) {
             'nocomputer'   => [['OR' => [['m.id' => null], ['m.status' => [Matcher::NONE]]]]],
             'review'       => ['m.status' => [Matcher::PROPOSED, Matcher::AMBIGUOUS]],
-            'stale'        => self::endpointWhere(Kind::ALL, ['stale' => '1', 'platform' => ''] + $f, $staleCut),
+            'stale'        => self::endpointWhere(Kind::ALL, ['stale' => '1', 'seen' => '', 'platform' => ''] + $f, $staleCut),
             'contradicted' => ['m.is_contradicted' => 1, 'm.is_locked' => 1],
             'nopackage'    => self::packageWhere('unassigned'),
             'package'      => ['OR' => [self::packageWhere('upgradable'), self::packageWhere('retired')]],

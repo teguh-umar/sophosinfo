@@ -14,12 +14,12 @@ global $CFG_GLPI;
 
 Session::checkRight(RightDefinition::VIEW, READ);
 
-// Fixed keys only in the URL (WAF-safe): kind, health, link, stale, package, platform, sort, dir, start, export.
+// Fixed keys only in the URL (WAF-safe): kind, health, link, stale, seen, package, platform, sort, dir, start, export.
 $kind  = Kind::from($_GET['kind'] ?? null);
 $f     = Report::filters($_GET, array_keys(Report::ENDPOINT_SORT), 'hostname');
 $cut   = Report::staleCut(time(), Config::staleDays());
 $start = max(0, (int) ($_GET['start'] ?? 0));
-$keep  = ['kind' => $kind] + array_filter(['health' => $f['health'], 'link' => $f['link'], 'stale' => $f['stale'], 'package' => $f['package'], 'platform' => $f['platform']])
+$keep  = ['kind' => $kind] + array_filter(['health' => $f['health'], 'link' => $f['link'], 'stale' => $f['stale'], 'seen' => $f['seen'], 'package' => $f['package'], 'platform' => $f['platform']])
     + ($f['sort'] !== 'hostname' || $f['dir'] !== 'asc' ? ['sort' => $f['sort'], 'dir' => $f['dir']] : []);
 
 if (isset($_GET['export'])) {
@@ -71,6 +71,7 @@ TemplateRenderer::getInstance()->display('@sophosinfo/endpoints.html.twig', [
         'health' => array_combine(Report::HEALTH, array_map(static fn ($h) => '?' . http_build_query(['health' => $h] + array_diff_key($keep, ['health' => 1])), Report::HEALTH)),
         'link'   => array_combine(Report::LINK, array_map(static fn ($l) => '?' . http_build_query(['link' => $l] + array_diff_key($keep, ['link' => 1])), Report::LINK)),
         'stale'  => '?' . http_build_query(['stale' => '1'] + $keep),
+        'seen'   => array_combine(Report::SEEN, array_map(static fn ($d) => '?' . http_build_query(['seen' => $d] + array_diff_key($keep, ['seen' => 1])), Report::SEEN)),
         'platform' => array_combine(array_keys(Report::PLATFORM), array_map(static fn ($p) => '?' . http_build_query(['platform' => $p] + array_diff_key($keep, ['platform' => 1, 'start' => 1])), array_keys(Report::PLATFORM))),
         'package' => array_combine(Report::PACKAGE, array_map(static fn ($p) => '?' . http_build_query(['package' => $p] + array_diff_key($keep, ['package' => 1])), Report::PACKAGE)),
         'clear'  => '?' . http_build_query(['kind' => $kind]),

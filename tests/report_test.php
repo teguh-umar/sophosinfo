@@ -25,7 +25,7 @@ check('buttons keep filters, drop paging, set kind', $b[0]['url'] === '?kind=ser
 
 // ---- Report pure parts
 $f = Report::filters(['health' => 'bad', 'link' => 'x', 'stale' => '1', 'sort' => 'os', 'dir' => 'desc', 'q' => 'free text', 'severity' => 'high'], array_keys(Report::ENDPOINT_SORT), 'hostname');
-check('filters keep fixed keys only', $f === ['health' => 'bad', 'link' => '', 'stale' => '1', 'package' => '', 'platform' => '', 'severity' => 'high', 'sort' => 'os', 'dir' => 'desc']);
+check('filters keep fixed keys only', $f === ['health' => 'bad', 'link' => '', 'stale' => '1', 'seen' => '', 'package' => '', 'platform' => '', 'severity' => 'high', 'sort' => 'os', 'dir' => 'desc']);
 check('platform filter: allowlisted keys only', Report::filters(['platform' => 'linux'], [], 'x')['platform'] === 'linux' && Report::filters(['platform' => 'Linux; DROP'], [], 'x')['platform'] === '' && Report::filters(['platform' => ['x']], [], 'x')['platform'] === '');
 check('platformWhere uses the Sophos spelling', Report::platformWhere('macos') === ['e.os_platform' => 'macOS'] && Report::platformWhere('windows') === ['e.os_platform' => 'Windows'] && Report::platformWhere('x') === []);
 check('endpointWhere: platform added as a block', Report::endpointWhere('all', ['health' => '', 'link' => '', 'stale' => '', 'platform' => 'linux'], 'x') === [['e.os_platform' => 'Linux']]);
@@ -47,6 +47,12 @@ check('endpointWhere: stale includes never seen', Report::endpointWhere('all', [
 check('allOf drops empty blocks (GLPI renders [] as invalid "()")', Report::allOf(['a' => 1], [], ['b' => 2]) === [['a' => 1], ['b' => 2]] && Report::allOf([], []) === []);
 check('order: allowlisted column plus a stable tie-break', Report::order(Report::ENDPOINT_SORT, 'last_seen', 'desc', 'e.id') === ['e.last_seen_at DESC', 'e.id ASC']);
 check('order: unknown key uses the first column', Report::order(Report::ENDPOINT_SORT, 'zzz', 'asc', 'e.id')[0] === 'e.hostname ASC');
+check('seen filter: allowlisted day counts only', Report::filters(['seen' => '30'], [], 'x')['seen'] === '30'
+    && Report::filters(['seen' => '5'], [], 'x')['seen'] === '' && Report::filters(['seen' => '7 OR 1'], [], 'x')['seen'] === '' && Report::filters(['seen' => ['7']], [], 'x')['seen'] === '');
+check('endpointWhere: seen within N days drops never seen (0.1.2)',
+    Report::endpointWhere('all', ['seen' => '7'] + $none, 'x', strtotime('2026-12-08 10:00:00')) === [['e.last_seen_at' => ['>=', '2026-12-01 10:00:00']]]);
+check('endpointWhere: seen and stale combine (seen in 30 days, not in the stale window)',
+    count(Report::endpointWhere('all', ['seen' => '30', 'stale' => '1'] + $none, '2026-12-01 10:00:00', strtotime('2026-12-08 10:00:00'))) === 2);
 check('staleCut', Report::staleCut(strtotime('2026-12-08 10:00:00'), 7) === '2026-12-01 10:00:00');
 check('pager first page', Report::pager(0, 120) === ['prev' => null, 'next' => 50, 'from' => 1, 'to' => 50]);
 check('pager last page', Report::pager(100, 120) === ['prev' => 50, 'next' => null, 'from' => 101, 'to' => 120]);
