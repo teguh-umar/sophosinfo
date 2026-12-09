@@ -1,6 +1,6 @@
 # Sophos Info (`sophosinfo`) - Manual Penggunaan
 
-> Versi didokumentasikan: **0.1.0** · Status plugin: **0.1.0 (final)** · Disusun: 2026-12-06
+> Versi didokumentasikan: **0.2.0** · Status plugin: **0.2.0 (final)** · Disusun: 2026-12-09
 
 ## 1. Ringkasan
 
@@ -109,6 +109,8 @@ Bagian **Settings**:
 
 Tabel **Licence coverage** menampilkan tiap lisensi (**Product**, **Ends**, **Covers**). Pilihan **Covers**: **Default from the name**, **Workstations**, **Servers**, **Both**, **Neither**. Default diambil dari nama produk ("Server"). Pilihan manual dipertahankan oleh setiap sinkronisasi; pilih "Default from the name" untuk melepasnya. Tanggal akhir lisensi yang menutup jenis endpoint dipakai sebagai expiration pada baris Antivirus; hasilnya mengikuti sinkronisasi berikutnya.
 
+Lisensi dimiliki **entity pemilik koneksinya**. Bila daftar kosong dan halaman berbunyi "No licence in the active entities...", itu belum tentu berarti lisensi belum dibaca: pindah ke entity pemilik koneksi (misalnya Root Entity, dengan sub-entities) lalu buka kembali halaman ini.
+
 ### Sync now
 
 **Sync now** (bagian **Synchronisation**) **hanya mengantrekan** automatic action **Sync**. Sinkronisasi berjalan pada tick automatic actions berikutnya, bukan di halaman itu. Bila automatic action nonaktif, muncul peringatan agar mengaktifkannya di **Setup → Automatic actions**.
@@ -168,13 +170,26 @@ Di atasnya ada bagian **Licences** (kuota terpakai, tanggal akhir, sisa hari) da
 
 ### Endpoints
 
-Saklar **Servers / Workstations / All**. Filter: **Platform**, **Health**, **Link** (linked to a Computer, not linked, not seen for N days), dan **Package** (none assigned, upgradable, no longer offered); filter dapat digabung, dan **Clear filters** mengosongkannya. Kolom dapat diurutkan, daftar dibagi per halaman, dan **Export CSV (whole list)** mengekspor seluruh daftar.
+Saklar **Servers / Workstations / All**. Setiap kelompok filter berupa **button group** kecil: nilai yang dipilih disorot, dan **mengklik nilai yang sedang disorot sekali lagi menghapus filter itu**. Kelompok filter pada Endpoints:
+
+| Filter | Pilihan |
+|---|---|
+| **Platform** | Windows, Linux, macOS |
+| **Health** | good, suspicious, bad, unknown |
+| **Link** | linked to a Computer, not linked |
+| **Last seen** | **not seen for N days** (N dari opsi **Days before an endpoint counts as not seen**) |
+| **Seen within** | 1, 7, 30, atau 90 hari |
+| **Package** | none assigned, upgradable, no longer offered |
+
+Filter dapat digabung, dan tombol **Clear filters** (tampil bila ada filter aktif) mengosongkan semuanya sekaligus. Kolom dapat diurutkan, daftar dibagi per halaman, dan **Export CSV (whole list)** mengekspor seluruh daftar dengan filter yang sedang aktif.
+
+**Seen within N days** adalah kebalikan dari "not seen for N days": hanya endpoint yang terlihat Sophos dalam N hari terakhir yang ditampilkan. Endpoint yang **belum pernah terlihat** tidak ikut. Filter ini dapat digabung dengan filter lain, termasuk "not seen for N days" (hasilnya endpoint yang terakhir terlihat antara N hari lalu dan batas "not seen", misalnya Seen within 30 days + not seen for 7 days = terakhir terlihat 8 sampai 30 hari lalu; bila N tidak lebih besar dari batas "not seen", daftar kosong). Hanya empat nilai hari di atas yang diterima.
 
 **Tidak ada kotak pencarian teks bebas**, dengan sengaja, karena aturan firewall (WAF) di lingkungan ini memblokir teks bebas pada permintaan.
 
 ### Coverage
 
-Setiap daftar menampilkan "N of M", dan ekspor CSV. Daftar endpoint dapat difilter **Platform**, dan saklar Servers / Workstations / All berlaku. Daftarnya:
+Setiap daftar menampilkan "N of M", dan ekspor CSV. Daftar endpoint dapat difilter **Platform** dan **Seen within** (1, 7, 30, atau 90 hari), keduanya berupa button group seperti pada Endpoints (klik lagi untuk menghapus), dan saklar Servers / Workstations / All berlaku. Daftarnya:
 
 | Daftar | Isi |
 |---|---|
@@ -186,9 +201,19 @@ Setiap daftar menampilkan "N of M", dan ekspor CSV. Daftar endpoint dapat difilt
 | **No protection package** | Endpoint tanpa protection package; tetapkan paket di Sophos Central |
 | **Package to upgrade** | Endpoint yang paketnya "upgradable" (misalnya paket sensor saja) atau sudah tidak ditawarkan tenant |
 
+#### Resep: Computer yang belum diinventarisasi GLPI
+
+1. Buka **Coverage → Endpoints without a Computer**.
+2. Pilih **Workstations** pada saklar, lalu **Seen within → 7 days**.
+3. Klik **Export CSV**.
+
+Hasilnya daftar mesin yang **aktif** (terlihat Sophos dalam 7 hari terakhir) tetapi belum punya Computer di GLPI, sehingga cocok sebagai daftar kerja untuk rollout **GLPI Agent**. Setelah agent melapor, sinkronisasi berikutnya menautkan endpoint itu.
+
+Kebalikannya, daftar **Not seen for N days** (atau **Endpoints → Last seen**) memuat perangkat yang sudah lama tidak terlihat: dasar untuk membersihkan perangkat usang di Sophos Central (pembersihan dilakukan di Sophos Central, bukan di plugin ini).
+
 ### Alerts
 
-Alert terbuka seperti yang dicatat Sophos Central: **Raised**, **Severity**, **Category**, **Description**, **Endpoint**, **GLPI Computer**. Ada saklar Servers / Workstations / All (**All** mencakup alert tingkat tenant tanpa endpoint), filter **Severity**, dan ekspor CSV. Halaman ini **hanya menampilkan**; penanganan alert dilakukan di Sophos Central.
+Alert terbuka seperti yang dicatat Sophos Central: **Raised**, **Severity**, **Category**, **Description**, **Endpoint**, **GLPI Computer**. Ada saklar Servers / Workstations / All (**All** mencakup alert tingkat tenant tanpa endpoint), filter **Severity** (button group; klik nilai yang disorot untuk menghapusnya), dan ekspor CSV. Halaman ini **hanya menampilkan**; penanganan alert dilakukan di Sophos Central.
 
 ## 6. Automatic actions
 
@@ -241,6 +266,26 @@ Bila belum ada endpoint tertaut, bagian ini menyarankan membuka Sophos Info → 
 - **Sophos - Last seen**
 - **Sophos - Link method**
 
+### API baca untuk plugin suite lain
+
+Bagian ini untuk administrator. Sejak 0.2.0, plugin menyediakan API baca publik `GlpiPlugin\Sophosinfo\Api` (`Api::VERSION` = 1) bagi plugin lain dalam suite. Pemanggil pertamanya adalah **grcbridge**, yang menulis KRI di grcmanager: persentase coverage, persentase endpoint tidak sehat (unhealthy), dan persentase endpoint lama tidak terlihat (stale).
+
+| Method | Isi |
+|---|---|
+| `coverageSummary(entityIds, kind)` | Angka untuk tepat entity yang diberikan; `kind` = server, workstation, atau all. Berisi: jumlah endpoint dan Computer tertaut, **Computers without Sophos**, health (good, suspicious, bad, unknown), stale (beserta jumlah hari batasnya), tanpa package, tamper protection mati, open alerts per severity (high, medium, low), waktu sinkronisasi (`synced_at`), dan `sync_ok` |
+| `computerStatus(computersId)` | Status Sophos satu Computer: health, last seen, stale atau tidak, tamper protection, status package, open alerts per severity, `synced_at`, dan `sync_ok`; `null` bila Computer tidak punya endpoint tertaut |
+
+Sifat API:
+
+- **Hanya membaca salinan (cache) dari sinkronisasi terakhir**: tidak ada panggilan ke Sophos dan tidak ada penulisan.
+- Hanya mengembalikan **jumlah dan flag**: tidak pernah nama, alamat, user, atau id Sophos.
+- Cakupan adalah entity yang diberikan pemanggil, tanpa pembatasan sesi dan tanpa sub-entity otomatis.
+- Setiap Computer dihitung **satu kali**, lewat endpoint tertaut yang paling baru terlihat (sama dengan baris Antivirus-nya).
+- Tidak melempar error: bila gagal, hasilnya `null` atau nol dengan `sync_ok` bernilai false.
+- `sync_ok` bernilai **false** bila sinkronisasi terakhir salah satu koneksi yang relevan gagal, atau tidak ada koneksi aktif. Dalam hal itu pemanggil (grcbridge) menandai nilai KRI sebagai **tidak mutakhir** dan tidak menulis angka.
+
+Tidak ada tindakan pengguna di Sophos Info untuk fitur ini; tidak ada halaman atau opsi baru. Pemetaan KRI diatur di grcbridge.
+
 ### Privasi dan data yang disimpan
 
 Plugin menyimpan salinan data berikut: endpoint (hostname, OS, serial, IP/MAC untuk pencocokan, health, produk, group, **last logged-on user**, waktu terakhir terlihat), alert, lisensi, dan event. Untuk event yang disimpan: tipe, **pesan**, severity, waktu, dan jumlah. **Tidak disimpan** dari event: user id, IP, lokasi, dan file hash. Client secret disimpan terenkripsi dan tidak pernah ditampilkan.
@@ -257,7 +302,7 @@ php bin/console glpi:plugin:activate sophosinfo
 php bin/console cache:clear
 ```
 
-`install --force` adalah jalur upgrade: hanya menambah tabel dan kolom yang kurang, tidak menghapus data. `cache:clear` diperlukan bila template berubah. Setelah itu, periksa instalasi:
+`install --force` adalah jalur upgrade: hanya menambah tabel dan kolom yang kurang, tidak menghapus data. Dari **0.1.x ke 0.2.0** langkahnya sama (`install --force`, `activate`, `cache:clear`, lalu selfcheck); **tidak ada perubahan skema** sejak penambahan pada 0.1.0-rc4. `cache:clear` diperlukan bila template berubah. Setelah itu, periksa instalasi:
 
 ```bash
 php plugins/sophosinfo/tools/selfcheck.php
@@ -289,6 +334,11 @@ Setelah pemasangan: buat koneksi (bagian 4), jalankan **Test connection**, aktif
 
 ## 10. Status verifikasi
 
-Versi yang didokumentasikan adalah **0.1.0** (final). Isinya sama dengan release candidate **0.1.0-rc5**, yang terpasang di instance produksi: `tools/selfcheck.php` lulus **7 dari 7** pemeriksaan, dan penelusuran halaman memakai akun baca-saja tidak menemukan halaman yang rusak.
+Versi yang didokumentasikan adalah **0.2.0** (final). Hasil verifikasi yang tercatat:
+
+- Pengujian offline lulus.
+- Upgrade di staging dari 0.1.2 ke 0.2.0-rc1 lulus, dengan penelusuran halaman (crawl) **PASS**.
+- Probe `Api` di staging dengan data fiktif memberi hasil yang benar.
+- 0.2.0-rc1 terpasang di server produksi.
 
 Belum tersedia pada versi ini: kredensial organisation atau partner, halaman detail endpoint, kartu dashboard, pembuatan tiket atau finding dari alert, dan tipe item selain Computer.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0-rc2 (unreleased)
+
+- **ConfigTab r6** (the suite's shared settings page; byte-identical copy of the canonical file). Each plugin's
+  entry in the ICT Tools settings sub-navigation shows its version, and a read-only "Versions" section lists every
+  suite plugin's version and ConfigTab revision. The hook, the public methods and CONTRACT_VERSION 1 are unchanged.
+- **User manual updated to 0.2.0:** filter buttons, "Seen within N days" with the GLPI Agent work list recipe, the
+  Setup licence message, and the read API for administrators.
+
 ## 0.2.0-rc1 (unreleased)
 
 - **Public read API for other suite plugins**, `GlpiPlugin\Sophosinfo\Api`, contract version 1. Its first caller is

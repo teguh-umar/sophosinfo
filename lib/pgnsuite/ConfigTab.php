@@ -1,9 +1,15 @@
 <?php
 
 /**
- * PGN Suite — shared settings page, one entry in the Setup sidebar (revision r5).
+ * PGN Suite — shared settings page, one entry in the Setup sidebar (revision r6).
  * Its title is the customisable suite label (default "ICT Tools"), the same one the
  * Tools ICT menu uses, edited in this page's own "General" section.
+ *
+ * r6 (2026-12-09, user request): installed versions on this page, so an admin need not
+ * open Setup > Plugins. Each plugin's entry in the sub-nav shows its installed version,
+ * and a "Versions" section lists every suite plugin that registered a section, with
+ * name, key, installed version and the ConfigTab revision its copy ships. Read-only;
+ * the section hook and every public method are unchanged (CONTRACT_VERSION stays 1).
  *
  * r5 (2026-10-27, user decision): the settings moved OUT of Setup > General (they
  * were a tab there up to r4) into their own Setup entry. The section hook below is
@@ -28,6 +34,9 @@ final class ConfigTab extends CommonGLPI
 {
     public const CONTRACT_VERSION = 1;
 
+    /** Revision of this shared file (r6). Shown in the "Versions" section. */
+    public const REVISION = 6;
+
     public const HOOK = 'pgnsuite_config_section';
 
     /** Same context, key and default as Menu and AssetTab (each reads it itself). */
@@ -43,8 +52,12 @@ final class ConfigTab extends CommonGLPI
 
     private const SESSION_KEY = 'pgnsuite_active_section';
 
-    /** Not a valid plugin key (those match /^[a-z0-9]+$/), so it never collides. */
-    private const GENERAL = '_general';
+    /** Not valid plugin keys (those match /^[a-z0-9]+$/), so they never collide. */
+    private const GENERAL  = '_general';
+    private const VERSIONS = '_versions';
+
+    /** Revision marker every copy carries in its header comment ("(revision rN)"). */
+    private const REVISION_PATTERN = '/\(revision r(\d+)\)/';
 
     /**
      * Call from plugin_init_<plugin>(), as before (no argument: the r4 call sites stay).
@@ -249,19 +262,23 @@ final class ConfigTab extends CommonGLPI
             . '@media (min-width:768px){.pgnsuite-config-nav{width:max-content;max-width:16rem}'
             . '.pgnsuite-config-nav .nav-link{overflow:hidden;text-overflow:ellipsis}}'
             . '.pgnsuite-config-body{flex:1 1 auto;min-width:0}'
+            . '.pgnsuite-version{font-weight:normal;opacity:.7}'
             . '</style>';
         echo '<div class="d-flex flex-column flex-md-row gap-3 pgnsuite-config">';
         echo '<div class="pgnsuite-config-nav"><div class="nav flex-column pgnsuite-subnav" role="tablist">';
+        $installed = self::installedPlugins(array_keys($sections));
         foreach ($sections as $key => $section) {
             $is_active = $key === $active;
+            $version   = $installed[$key]['version'] ?? '';
             echo sprintf(
-                '<button type="button" class="nav-link%s" data-bs-toggle="pill" data-bs-target="#pgnsuite-%s" role="tab" aria-selected="%s" title="%s"><i class="%s me-2"></i>%s</button>',
+                '<button type="button" class="nav-link%s" data-bs-toggle="pill" data-bs-target="#pgnsuite-%s" role="tab" aria-selected="%s" title="%s"><i class="%s me-2"></i>%s%s</button>',
                 $is_active ? ' active' : '',
                 htmlescape($key),
                 $is_active ? 'true' : 'false',
-                htmlescape($section['title']),
+                htmlescape($version !== '' ? $section['title'] . ' ' . $version : $section['title']),
                 htmlescape($section['icon']),
-                htmlescape($section['title'])
+                htmlescape($section['title']),
+                $version !== '' ? '<small class="pgnsuite-version ms-2">' . htmlescape($version) . '</small>' : ''
             );
         }
         echo '</div></div>';
@@ -285,13 +302,135 @@ final class ConfigTab extends CommonGLPI
     }
 
     /**
-     * Plugin sections plus, for core config UPDATE holders, the suite's General section.
+     * The suite's "Versions" section: every active suite plugin that registered a section
+     * (whether or not this user may see it), its installed version as in Setup > Plugins,
+     * and the ConfigTab revision its own copy ships. Read-only.
+     */
+    public static function renderVersions(): void
+    {
+        $keys = self::registeredPlugins();
+        $installed = self::installedPlugins($keys);
+        uasort(
+            $installed,
+            static fn(array $a, array $b): int => strcasecmp($a['name'], $b['name'])
+        );
+
+        echo '<div class="card"><div class="card-body">';
+        echo '<table class="table table-sm table-hover mb-2"><thead><tr>'
+            . '<th>' . htmlescape(__('Plugin')) . '</th>'
+            . '<th>' . htmlescape(__('Directory')) . '</th>'
+            . '<th>' . htmlescape(__('Version')) . '</th>'
+            . '<th>ConfigTab</th>'
+            . '</tr></thead><tbody>';
+        foreach ($installed as $key => $plugin) {
+            $revision = self::copyRevision($key);
+            echo '<tr>'
+                . '<td>' . htmlescape($plugin['name']) . '</td>'
+                . '<td><code>' . htmlescape($key) . '</code></td>'
+                . '<td>' . htmlescape($plugin['version']) . '</td>'
+                . '<td>' . htmlescape($revision !== null ? 'r' . $revision : '≤ r4') . '</td>'
+                . '</tr>';
+        }
+        echo '</tbody></table>';
+        echo '<div class="form-text">'
+            . htmlescape(sprintf(
+                'Installed versions, as in Setup > Plugins. This page runs ConfigTab r%d; '
+                . 'a plugin with an older copy gets the current one in its next release.',
+                self::REVISION
+            ))
+            . '</div>';
+        echo '</div></div>';
+    }
+
+    /**
+     * Active plugins that registered a section, in registration order.
+     *
+     * @return list<string>
+     */
+    private static function registeredPlugins(): array
+    {
+        global $PLUGIN_HOOKS;
+
+        $keys = [];
+        foreach (array_keys($PLUGIN_HOOKS[self::HOOK] ?? []) as $plugin) {
+            if (is_string($plugin) && preg_match('/^[a-z0-9]+$/', $plugin) && Plugin::isPluginActive($plugin)) {
+                $keys[] = $plugin;
+            }
+        }
+        return $keys;
+    }
+
+    /**
+     * Name and installed version (glpi_plugins) per plugin key, one query per request.
+     *
+     * @param list<string> $keys
+     * @return array<string, array{name: string, version: string}>
+     */
+    private static function installedPlugins(array $keys): array
+    {
+        global $DB;
+
+        static $cache = [];
+        $missing = array_values(array_diff(
+            array_filter($keys, static fn($k): bool => is_string($k) && preg_match('/^[a-z0-9]+$/', $k) === 1),
+            array_keys($cache)
+        ));
+        if ($missing !== []) {
+            foreach ($missing as $key) {
+                $cache[$key] = null;
+            }
+            foreach ($DB->request([
+                'SELECT' => ['directory', 'name', 'version'],
+                'FROM'   => Plugin::getTable(),
+                'WHERE'  => ['directory' => $missing],
+            ]) as $row) {
+                $cache[(string) $row['directory']] = [
+                    'name'    => (string) $row['name'],
+                    'version' => (string) $row['version'],
+                ];
+            }
+        }
+
+        $out = [];
+        foreach ($keys as $key) {
+            if (is_string($key) && isset($cache[$key])) {
+                $out[$key] = $cache[$key];
+            }
+        }
+        return $out;
+    }
+
+    /** The revision a plugin's own copy of this file declares, or null before r5. */
+    private static function copyRevision(string $plugin): ?int
+    {
+        $dir = Plugin::getPhpDir($plugin);
+        if (!is_string($dir)) {
+            return null;
+        }
+        $head = @file_get_contents($dir . '/lib/pgnsuite/ConfigTab.php', false, null, 0, 1024);
+        if (!is_string($head) || preg_match(self::REVISION_PATTERN, $head, $m) !== 1) {
+            return null;
+        }
+        return (int) $m[1];
+    }
+
+    /**
+     * Plugin sections, the suite's Versions section, and, for core config UPDATE
+     * holders, the suite's General section.
      *
      * @return array<string, array{title: string, icon: string, order: int, render: string}>
      */
     private static function allSections(): array
     {
         $sections = self::sections();
+        if ($sections !== []) {
+            $sections[self::VERSIONS] = [
+                'title'  => __('Versions'),
+                'icon'   => 'ti ti-versions',
+                'order'  => PHP_INT_MAX - 1,
+                'render' => self::class . '::renderVersions',
+            ];
+        }
         if ($sections !== [] && self::canEditLabel()) {
             $sections[self::GENERAL] = [
                 'title'  => __('General'),
