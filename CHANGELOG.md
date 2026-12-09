@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (2026-12-09)
+
+Its code is the code of 0.2.0-rc2, unchanged. 0.2.0-rc2 was installed on the production server before this release
+and its selfcheck passed. This release contains the read API for grcbridge (rc1), ConfigTab r6 and the user manual
+for 0.2.0 (rc2).
+
 ## 0.2.0-rc2 (unreleased)
 
 - **ConfigTab r6** (the suite's shared settings page; byte-identical copy of the canonical file). Each plugin's
