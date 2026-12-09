@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0-rc1 (unreleased)
+
+- **Public read API for other suite plugins**, `GlpiPlugin\Sophosinfo\Api`, contract version 1. Its first caller is
+  grcbridge, which fills grcmanager KRIs.
+  - `coverageSummary(array $entityIds, string $kind = 'all')` gives figures over exactly the given entities: linked
+    Computers, Computers without Sophos, health (good / suspicious / bad / unknown), stale, no package, tamper
+    protection off, open alerts per severity, and the sync time and state.
+  - `computerStatus(int $computersId)` gives one Computer's Sophos status, or null when it has no linked endpoint.
+  - Both read the cache of the last sync only, with no Sophos call and no write.
+  - They return counts and flags only: never a name, address, user or Sophos id.
+  - A Computer is counted once, through its most recently seen linked endpoint.
+  - Neither method throws: on an error they return null or zeros with `sync_ok = false`.
+  - Callers guard with `Plugin::isPluginActive('sophosinfo') && class_exists(Api::class) && Api::VERSION >= 1`.
+- No change to the pages, the schema or the sync.
+
 ## 0.1.2 (2026-12-09)
 
 Its code is the code of 0.1.2-rc2, unchanged. 0.1.2-rc2 was installed on the production server before this release.
