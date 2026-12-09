@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (2026-12-09)
+
+Its code is the code of 0.1.2-rc2, unchanged. 0.1.2-rc2 was installed on the production server before this release.
+This release contains the "seen within N days" filter from rc1 and the filter buttons from rc2.
+
 ## 0.1.2-rc2 (unreleased)
 
 - **Filters look like buttons.** Reported on rc1: the filter choices were plain links that did not look clickable.
