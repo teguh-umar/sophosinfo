@@ -12,22 +12,9 @@
       {% if total != of %}<small class="text-muted">{{ __('%1$s of %2$s', 'sophosinfo')|format(total, of) }}</small>{% endif %}
    </h3>
 
-   <div class="d-flex flex-wrap gap-2 align-items-center mb-2 small">
-      <span class="text-muted">{{ __('Platform:', 'sophosinfo') }}</span>
-      {% for p, u in filter_urls.platform %}<a href="{{ u }}"{% if filter.platform == p %} class="fw-bold"{% endif %}>{{ platforms[p] }}</a>{% endfor %}
-      <span class="text-muted ms-2">{{ __('Health:', 'sophosinfo') }}</span>
-      {% for h, u in filter_urls.health %}<a href="{{ u }}"{% if filter.health == h %} class="fw-bold"{% endif %}>{{ h }}</a>{% endfor %}
-      <span class="text-muted ms-2">{{ __('Link:', 'sophosinfo') }}</span>
-      <a href="{{ filter_urls.link.linked }}"{% if filter.link == 'linked' %} class="fw-bold"{% endif %}>{{ __('linked to a Computer', 'sophosinfo') }}</a>
-      <a href="{{ filter_urls.link.unlinked }}"{% if filter.link == 'unlinked' %} class="fw-bold"{% endif %}>{{ __('not linked', 'sophosinfo') }}</a>
-      <a href="{{ filter_urls.stale }}" class="ms-2{% if filter.stale %} fw-bold{% endif %}">{{ __('not seen for %d days', 'sophosinfo')|format(stale_days) }}</a>
-      <span class="text-muted ms-2">{{ __('Seen within:', 'sophosinfo') }}</span>
-      {% for d, u in filter_urls.seen %}<a href="{{ u }}"{% if filter.seen == d %} class="fw-bold"{% endif %}>{{ _n('%d day', '%d days', d, 'sophosinfo')|format(d) }}</a>{% endfor %}
-      <span class="text-muted ms-2">{{ __('Package:', 'sophosinfo') }}</span>
-      <a href="{{ filter_urls.package.unassigned }}"{% if filter.package == 'unassigned' %} class="fw-bold"{% endif %}>{{ __('none assigned', 'sophosinfo') }}</a>
-      <a href="{{ filter_urls.package.upgradable }}"{% if filter.package == 'upgradable' %} class="fw-bold"{% endif %}>{{ __('upgradable', 'sophosinfo') }}</a>
-      <a href="{{ filter_urls.package.retired }}"{% if filter.package == 'retired' %} class="fw-bold"{% endif %}>{{ __('no longer offered', 'sophosinfo') }}</a>
-      {% if filter.health or filter.link or filter.stale or filter.seen or filter.package or filter.platform %}<a href="{{ filter_urls.clear }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('Clear filters', 'sophosinfo') }}</a>{% endif %}
+   <div class="d-flex flex-wrap gap-3 align-items-center mb-2 small">
+      {% for g in groups %}{% include '@sophosinfo/_filter.html.twig' with {'label': g.label, 'items': g.items} only %}{% endfor %}
+      {% if filter.health or filter.link or filter.stale or filter.seen or filter.package or filter.platform %}<a href="{{ clear_url }}" class="btn btn-sm btn-secondary">{{ __('Clear filters', 'sophosinfo') }}</a>{% endif %}
       <a href="{{ export_url }}" class="ms-auto">{{ __('Export CSV (whole list)', 'sophosinfo') }}</a>
    </div>
 

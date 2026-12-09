@@ -50,7 +50,7 @@ TemplateRenderer::getInstance()->display('@sophosinfo/alerts.html.twig', [
     'next_url'    => $pager['next'] === null ? '' : $url(['start' => $pager['next']]),
     'export_url'  => $url(['export' => 1]),
     'sort_urls'   => $sortUrls,
-    'severity_urls' => array_combine(Report::SEVERITY, array_map(static fn ($s) => '?' . http_build_query(['severity' => $s] + $keep), Report::SEVERITY)),
+    'severity_items' => Report::filterButtons('severity', array_combine(Report::SEVERITY, Report::SEVERITY), $f['severity'], $keep),
     'clear_url'   => '?' . http_build_query(['kind' => $kind]),
     'scope'       => Report::scopeLabel(),
     'connections' => Report::connections(),

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2-rc2 (unreleased)
+
+- **Filters look like buttons.** Reported on rc1: the filter choices were plain links that did not look clickable.
+  - Every filter group is now a small bordered button group, like the Servers / Workstations / All switch, with the
+    chosen value highlighted. This covers Platform, Health, Link, Last seen, Seen within and Package on Endpoints,
+    Platform and Seen within on Coverage, and Severity on Alerts.
+  - Clicking the highlighted button removes that filter.
+
 ## 0.1.2-rc1 (unreleased)
 
 - **"Seen within N days" filter** (1, 7, 30 or 90 days), the opposite of "not seen for N days":

@@ -117,6 +117,39 @@ final class Report
         return $where;
     }
 
+    /**
+     * Buttons for one fixed-key filter group: each sets its value and keeps the other filters; the active one
+     * removes the filter instead, so a choice can be undone in place. Paging is dropped.
+     *
+     * @param array<string|int, string> $labels value => label
+     * @param array<string, string> $keep the current fixed-key query
+     * @return list<array{label: string, url: string, active: bool}>
+     */
+    public static function filterButtons(string $key, array $labels, string $current, array $keep): array
+    {
+        $rest = array_diff_key($keep, [$key => 1, 'start' => 1]);
+        $out = [];
+        foreach ($labels as $value => $label) {
+            $active = (string) $value === $current;
+            $out[] = [
+                'label'  => $label,
+                'url'    => '?' . http_build_query($active ? $rest : [$key => (string) $value] + $rest),
+                'active' => $active,
+            ];
+        }
+        return $out;
+    }
+
+    /** "Seen within" labels: day count => "N day(s)". @return array<string, string> */
+    public static function seenLabels(): array
+    {
+        $out = [];
+        foreach (self::SEEN as $d) {
+            $out[$d] = sprintf(_n('%d day', '%d days', (int) $d, 'sophosinfo'), (int) $d);
+        }
+        return $out;
+    }
+
     /** A known "seen within" day count, or ''. */
     public static function seenKey(mixed $v): string
     {

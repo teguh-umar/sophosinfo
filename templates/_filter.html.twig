@@ -1,0 +1,10 @@
+{# One filter group: a label and a small bordered button group of real links, the active choice highlighted (0.1.2).
+   Clicking the active choice removes that filter. Vars: label, items (label, url, active), extra_class. #}
+<div class="d-flex align-items-center gap-1 {{ extra_class|default('') }}">
+   <span class="text-muted">{{ label }}</span>
+   <div class="btn-group btn-group-sm" role="group" aria-label="{{ label }}">
+      {% for b in items %}
+         <a href="{{ b.url }}" class="btn btn-outline-secondary{{ b.active ? ' active' }}"{% if b.active %} aria-pressed="true" title="{{ __('Click again to remove this filter', 'sophosinfo') }}"{% endif %}>{{ b.label }}</a>
+      {% endfor %}
+   </div>
+</div>

@@ -14,10 +14,9 @@
    </h3>
    {% if kind == 'all' %}<p class="small text-muted">{{ __('All includes tenant-level alerts that belong to no endpoint.', 'sophosinfo') }}</p>{% endif %}
 
-   <div class="d-flex flex-wrap gap-2 align-items-center mb-2 small">
-      <span class="text-muted">{{ __('Severity:', 'sophosinfo') }}</span>
-      {% for s, u in severity_urls %}<a href="{{ u }}" class="{{ sev[s] }}{% if filter.severity == s %} fw-bold{% endif %}">{{ s }}</a>{% endfor %}
-      {% if filter.severity %}<a href="{{ clear_url }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('Clear filters', 'sophosinfo') }}</a>{% endif %}
+   <div class="d-flex flex-wrap gap-3 align-items-center mb-2 small">
+      {% include '@sophosinfo/_filter.html.twig' with {'label': __('Severity:', 'sophosinfo'), 'items': severity_items} only %}
+      {% if filter.severity %}<a href="{{ clear_url }}" class="btn btn-sm btn-secondary">{{ __('Clear filters', 'sophosinfo') }}</a>{% endif %}
       <a href="{{ export_url }}" class="ms-auto">{{ __('Export CSV (whole list)', 'sophosinfo') }}</a>
    </div>
 

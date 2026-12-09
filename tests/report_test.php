@@ -53,6 +53,13 @@ check('endpointWhere: seen within N days drops never seen (0.1.2)',
     Report::endpointWhere('all', ['seen' => '7'] + $none, 'x', strtotime('2026-12-08 10:00:00')) === [['e.last_seen_at' => ['>=', '2026-12-01 10:00:00']]]);
 check('endpointWhere: seen and stale combine (seen in 30 days, not in the stale window)',
     count(Report::endpointWhere('all', ['seen' => '30', 'stale' => '1'] + $none, '2026-12-01 10:00:00', strtotime('2026-12-08 10:00:00'))) === 2);
+$fb = Report::filterButtons('seen', ['7' => '7 days', '30' => '30 days'], '7', ['kind' => 'workstation', 'seen' => '7', 'platform' => 'windows', 'start' => '50']);
+check('filter buttons: one per value, the current one active', array_column($fb, 'active') === [true, false] && array_column($fb, 'label') === ['7 days', '30 days']);
+check('filter buttons: the active one removes the filter, others set it; other filters kept, paging dropped (0.1.2)',
+    $fb[0]['url'] === '?kind=workstation&platform=windows' && $fb[1]['url'] === '?seen=30&kind=workstation&platform=windows');
+check('filter buttons: none active when the filter is off', array_column(Report::filterButtons('health', ['bad' => 'bad'], '', []), 'active') === [false]
+    && Report::filterButtons('health', ['bad' => 'bad'], '', [])[0]['url'] === '?health=bad');
+check('seen labels: one per allowed day count', Report::seenLabels() === ['1' => '%d day', '7' => '%d days', '30' => '%d days', '90' => '%d days'] || array_keys(Report::seenLabels()) === [1, 7, 30, 90]);
 check('staleCut', Report::staleCut(strtotime('2026-12-08 10:00:00'), 7) === '2026-12-01 10:00:00');
 check('pager first page', Report::pager(0, 120) === ['prev' => null, 'next' => 50, 'from' => 1, 'to' => 50]);
 check('pager last page', Report::pager(100, 120) === ['prev' => 50, 'next' => null, 'from' => 101, 'to' => 120]);

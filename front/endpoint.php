@@ -67,14 +67,14 @@ TemplateRenderer::getInstance()->display('@sophosinfo/endpoints.html.twig', [
     'stale_days' => Config::staleDays(),
     'platforms'  => Report::PLATFORM,
     'computer_url' => $CFG_GLPI['root_doc'] . '/front/computer.form.php?id=',
-    'filter_urls' => [
-        'health' => array_combine(Report::HEALTH, array_map(static fn ($h) => '?' . http_build_query(['health' => $h] + array_diff_key($keep, ['health' => 1])), Report::HEALTH)),
-        'link'   => array_combine(Report::LINK, array_map(static fn ($l) => '?' . http_build_query(['link' => $l] + array_diff_key($keep, ['link' => 1])), Report::LINK)),
-        'stale'  => '?' . http_build_query(['stale' => '1'] + $keep),
-        'seen'   => array_combine(Report::SEEN, array_map(static fn ($d) => '?' . http_build_query(['seen' => $d] + array_diff_key($keep, ['seen' => 1])), Report::SEEN)),
-        'platform' => array_combine(array_keys(Report::PLATFORM), array_map(static fn ($p) => '?' . http_build_query(['platform' => $p] + array_diff_key($keep, ['platform' => 1, 'start' => 1])), array_keys(Report::PLATFORM))),
-        'package' => array_combine(Report::PACKAGE, array_map(static fn ($p) => '?' . http_build_query(['package' => $p] + array_diff_key($keep, ['package' => 1])), Report::PACKAGE)),
-        'clear'  => '?' . http_build_query(['kind' => $kind]),
+    'groups'     => [
+        ['label' => __('Platform:', 'sophosinfo'), 'items' => Report::filterButtons('platform', Report::PLATFORM, $f['platform'], $keep)],
+        ['label' => __('Health:', 'sophosinfo'), 'items' => Report::filterButtons('health', array_combine(Report::HEALTH, Report::HEALTH), $f['health'], $keep)],
+        ['label' => __('Link:', 'sophosinfo'), 'items' => Report::filterButtons('link', ['linked' => __('linked to a Computer', 'sophosinfo'), 'unlinked' => __('not linked', 'sophosinfo')], $f['link'], $keep)],
+        ['label' => __('Last seen:', 'sophosinfo'), 'items' => Report::filterButtons('stale', ['1' => sprintf(__('not seen for %d days', 'sophosinfo'), Config::staleDays())], $f['stale'], $keep)],
+        ['label' => __('Seen within:', 'sophosinfo'), 'items' => Report::filterButtons('seen', Report::seenLabels(), $f['seen'], $keep)],
+        ['label' => __('Package:', 'sophosinfo'), 'items' => Report::filterButtons('package', ['unassigned' => __('none assigned', 'sophosinfo'), 'upgradable' => __('upgradable', 'sophosinfo'), 'retired' => __('no longer offered', 'sophosinfo')], $f['package'], $keep)],
     ],
+    'clear_url'  => '?' . http_build_query(['kind' => $kind]),
 ]);
 Html::footer();

@@ -19,13 +19,8 @@
       {% endfor %}
    </ul>
    {% if split %}{% include '@sophosinfo/_kind.html.twig' %}
-   <div class="d-flex flex-wrap gap-2 align-items-center mb-2 small">
-      <span class="text-muted">{{ __('Platform:', 'sophosinfo') }}</span>
-      {% for p, u in platform_urls %}<a href="{{ u }}"{% if platform == p %} class="fw-bold"{% endif %}>{{ platforms[p] }}</a>{% endfor %}
-      {% if platform %}<a href="{{ platform_clear }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('All platforms', 'sophosinfo') }}</a>{% endif %}
-      <span class="text-muted ms-3">{{ __('Seen within:', 'sophosinfo') }}</span>
-      {% for d, u in seen_urls %}<a href="{{ u }}"{% if seen == d %} class="fw-bold"{% endif %}>{{ _n('%d day', '%d days', d, 'sophosinfo')|format(d) }}</a>{% endfor %}
-      {% if seen %}<a href="{{ seen_clear }}" class="btn btn-sm btn-outline-secondary ms-2">{{ __('Any time', 'sophosinfo') }}</a>{% endif %}
+   <div class="d-flex flex-wrap gap-3 align-items-center mb-2 small">
+      {% for g in groups %}{% include '@sophosinfo/_filter.html.twig' with {'label': g.label, 'items': g.items} only %}{% endfor %}
    </div>
    {% endif %}
 
