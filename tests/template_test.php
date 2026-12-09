@@ -25,7 +25,7 @@ check('kind switch is a bordered btn-group of links', str_contains($kind, 'class
 
 // Front pages: rights first, fixed GET keys only (WAF-safe: no URL, JSON or free text).
 $fronts = ['overview.php', 'endpoint.php', 'coverage.php', 'alert.php', 'decision.php'];
-$allowedGet = ['kind', 'health', 'link', 'stale', 'sort', 'dir', 'start', 'export', 'severity', 'list', 'platform', 'seen'];
+$allowedGet = ['kind', 'health', 'link', 'stale', 'sort', 'dir', 'start', 'export', 'severity', 'list', 'platform', 'seen', 'finding'];
 foreach ($fronts as $fr) {
     $s = (string) file_get_contents(SOPHOS_ROOT . '/front/' . $fr);
     check("$fr: checks a right before any output", preg_match('~Session::checkRight\(RightDefinition::(VIEW|CONFIG), (READ|UPDATE)\)~', $s) === 1
@@ -41,6 +41,15 @@ check('decision: entity access to the link checked', str_contains($d, "Session::
 check('decision: chosen Computer readable and inside the connection scope', str_contains($d, '$c->can($target, READ)') && str_contains($d, '$conn->scopeEntities()'));
 check('decision: posts only ids and an allowlisted action', preg_match_all('~\$_POST\[\'([a-z_]+)\'\]~', $d, $pm) > 0
     && array_diff(array_unique($pm[1]), ['match_id', 'action', 'computers_id']) === []);
+$tk = (string) file_get_contents(SOPHOS_ROOT . '/front/ticket.form.php');
+check('ticket.form: checks a right first, POST only', str_contains($tk, 'Session::checkRight(RightDefinition::VIEW, READ)') && str_contains($tk, 'REQUEST_METHOD')
+    && strpos($tk, 'Session::checkRight') < strpos($tk, 'TicketService::create'));
+check('ticket.form: reads no GET key', !str_contains($tk, '$_GET'));
+check('ticket.form: posts only ids and the finding key', preg_match_all('~\$_POST\[\'([a-z_]+)\'\]~', $tk, $tm) > 0
+    && array_diff(array_unique($tm[1]), ['computers_id', 'finding', 'create_ticket']) === []);
+$cov = (string) file_get_contents(SOPHOS_ROOT . '/templates/coverage.html.twig');
+check('coverage: the create-ticket form posts ids only', preg_match('~<form method="post" action="\{\{ ticket_action \}\}"[^>]*>(.*?)</form>~s', $cov, $cf) === 1
+    && preg_match_all('~name="([a-z_]+)"~', $cf[1], $cn) > 0 && $cn[1] === ['_glpi_csrf_token', 'computers_id', 'finding', 'create_ticket']);
 check('decision: who and when recorded', str_contains($d, "'users_id_decided'") && str_contains($d, "'decided_at'"));
 
 done();

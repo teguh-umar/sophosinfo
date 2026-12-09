@@ -19,6 +19,8 @@ final class Config
         'placeholder_serials' => '',
         // Manufacturer of the Antivirus row; '0' = an existing Manufacturer named "Sophos", else none (spec §9).
         'manufacturers_id'    => '0',
+        // 0.3.0: ticket template for tickets a person creates from a Sophos finding; '0' = none.
+        'tickets_template'    => '0',
     ];
 
     /** Written by the cron (counts of the last Antivirus pass), shown in Setup; not a setting. */
@@ -88,6 +90,13 @@ final class Config
         return ctype_digit($v) ? (int) $v : 0;
     }
 
+    /** @param array<string,string>|null $values pure when given */
+    public static function ticketTemplate(?array $values = null): int
+    {
+        $v = trim(($values ?? self::all())['tickets_template'] ?? '0');
+        return ctype_digit($v) ? (int) $v : 0;
+    }
+
     /** @return list<string> */
     private static function serialLines(string $text): array
     {
@@ -146,6 +155,15 @@ final class Config
                 $values['manufacturers_id'] = (string) (int) $v;
             } else {
                 $errors[] = __('The Manufacturer must be chosen from the list.', 'sophosinfo');
+            }
+        }
+
+        if (array_key_exists('tickets_template', $input)) {
+            $v = trim((string) $input['tickets_template']);
+            if ($v === '' || ctype_digit($v)) {
+                $values['tickets_template'] = (string) (int) $v;
+            } else {
+                $errors[] = __('The ticket template must be chosen from the list.', 'sophosinfo');
             }
         }
 

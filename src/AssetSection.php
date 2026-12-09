@@ -86,8 +86,23 @@ final class AssetSection
             ]), false);
         }
 
+        // 0.3.0: findings of the Computer, each with its open ticket or a "Create ticket" button.
+        $findingsHtml = '';
+        if ($ids !== []) {
+            $current = \GlpiPlugin\Sophosinfo\Tickets\TicketService::computerFindings($cid)[$cid] ?? null;
+            $findingsHtml = \GlpiPlugin\Sophosinfo\Tickets\FindingView::block(
+                $cid,
+                $current['findings'] ?? [],
+                \GlpiPlugin\Sophosinfo\Tickets\TicketService::openTickets([$cid]),
+                \GlpiPlugin\Sophosinfo\Tickets\TicketService::canCreate(),
+                $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/ticket.form.php',
+                $CFG_GLPI['root_doc'] . '/front/ticket.form.php?id=',
+                Session::getNewCSRFToken()
+            );
+        }
+
         echo self::body($endpoints, $asset === null ? null : (int) $asset['endpoints_id'], $alerts, $alertTotal,
-            $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/alert.php?kind=all', Config::staleDays(), $events);
+            $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/alert.php?kind=all', Config::staleDays(), $events, $findingsHtml);
     }
 
     /**
@@ -96,8 +111,9 @@ final class AssetSection
      * @param list<array<string, mixed>> $endpoints
      * @param list<array<string, mixed>> $alerts newest first, at most ALERT_LIMIT
      * @param list<array<string, mixed>> $events newest first: one row per event type, repeats merged
+     * @param string $findingsHtml the Findings block (built by Tickets\FindingView, already escaped)
      */
-    public static function body(array $endpoints, ?int $chosenEndpoint, array $alerts, int $alertTotal, string $alertsUrl, int $staleDays, array $events = []): string
+    public static function body(array $endpoints, ?int $chosenEndpoint, array $alerts, int $alertTotal, string $alertsUrl, int $staleDays, array $events = [], string $findingsHtml = ''): string
     {
         $e = static fn ($s): string => htmlescape((string) $s);
         $yn = static fn ($v): string => $v === null ? '-' : ((int) $v === 1 ? __s('Yes') : __s('No'));
@@ -166,6 +182,7 @@ final class AssetSection
         }
 
         if ($linked !== []) {
+            $out .= $findingsHtml;
             $out .= '<h5 class="mt-3">' . __s('Open alerts', 'sophosinfo') . '</h5>';
             if ($alertTotal === 0) {
                 $out .= '<p class="text-muted">' . __s('No open alert.', 'sophosinfo') . '</p>';

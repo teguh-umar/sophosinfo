@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.3.0-rc1 (unreleased)
+
+- **Tickets from Sophos findings, created by hand.** No cron creates tickets. A person creates one with a button.
+  - The five findings, judged per GLPI Computer at the last synchronisation:
+    - health bad;
+    - an open high-severity alert;
+    - tamper protection off;
+    - no protection package;
+    - not seen for more than the configured days.
+  - The judgement uses the Computer's most recently seen linked endpoint, like its Antivirus row. High-severity
+    alerts count on every linked endpoint.
+  - **Where:**
+    - the Computer's Sophos tab has a "Findings" block before "Open alerts";
+    - Coverage has a new list, "Findings and tickets", with one row per Computer and finding, a Finding filter, the
+      Servers / Workstations / All switch and CSV export.
+  - Each finding shows its open ticket as a link ("Ticket #N"). If there is none, a user with the Ticket CREATE
+    right sees a "Create ticket" button.
+  - **The button posts ids only** (Computer id, finding key) with the CSRF token, and disables itself on submit.
+    The ticket title and text are built on the server.
+  - **Before creating, the server checks:**
+    - the Ticket CREATE right;
+    - that the Computer is readable;
+    - that the finding still holds;
+    - that no open ticket from Sophos Info exists for the same Computer and finding. If one exists, the page opens
+      that ticket and does not create a new one.
+  - **The ticket:**
+    - type Incident;
+    - in the Computer's entity, with the Computer linked;
+    - plain-text-like HTML: no style, no script, no links;
+    - externalid `sophosinfo:<computer>:<finding>:<row>`.
+  - **Ticket template:** an optional setting, "Ticket template for findings", in Settings.
+    - Its predefined fields (category, technicians, group, urgency, ...) are applied to the ticket.
+    - A mandatory field that is not predefined refuses the ticket with a message naming the field.
+  - Sophos Info never edits, solves or closes a ticket. A ticket counts as open while its status is new, assigned,
+    planned or waiting.
+- **New table** `glpi_plugin_sophosinfo_tickets` (Computer, entity, finding, ticket, creator). The Selfcheck checks
+  it, and uninstall drops it. The tickets themselves stay in GLPI.
+- **Read API revision 2** (`Api::REVISION = 2`, contract `Api::VERSION` still 1).
+  - It adds `ticketSummary(array $entityIds)`, which returns:
+    - the open tickets per finding;
+    - the total;
+    - the list of open tickets (id, finding, opened at, status), newest first;
+    - the sync time and state.
+  - It returns ids and keys only and never throws.
+  - Its first caller is grcbridge (grcmanager KRI "Sophos open tickets"). Callers guard with
+    `method_exists(Api::class, 'ticketSummary') && Api::REVISION >= 2`.
+
 ## 0.2.0 (2026-12-09)
 
 Its code is the code of 0.2.0-rc2, unchanged. 0.2.0-rc2 was installed on the production server before this release

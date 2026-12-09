@@ -6,6 +6,8 @@ use GlpiPlugin\Sophosinfo\Csv;
 use GlpiPlugin\Sophosinfo\Kind;
 use GlpiPlugin\Sophosinfo\Report;
 use GlpiPlugin\Sophosinfo\RightDefinition;
+use GlpiPlugin\Sophosinfo\Tickets\FindingPlan;
+use GlpiPlugin\Sophosinfo\Tickets\TicketService;
 
 include('../../../inc/includes.php');
 
@@ -13,28 +15,44 @@ global $CFG_GLPI;
 
 Session::checkRight(RightDefinition::VIEW, READ);
 
-// Fixed keys only: list, kind, platform, seen, start, export.
-const SOPHOS_COVERAGE_LISTS = ['nosophos', 'nocomputer', 'review', 'stale', 'contradicted', 'nopackage', 'package'];
+// Fixed keys only: list, kind, platform, seen, finding, start, export.
+const SOPHOS_COVERAGE_LISTS = ['nosophos', 'nocomputer', 'review', 'stale', 'contradicted', 'nopackage', 'package', 'findings'];
 $list  = in_array($_GET['list'] ?? '', SOPHOS_COVERAGE_LISTS, true) ? (string) $_GET['list'] : 'nosophos';
 // (a) Computers without Sophos cannot use the Sophos type: no switch there (spec §11).
 $split = $list !== 'nosophos';
 $kind  = $split ? Kind::from($_GET['kind'] ?? null, Kind::ALL) : Kind::ALL;
-$platform = $split ? Report::platformKey($_GET['platform'] ?? null) : '';
-$seen  = $split ? Report::seenKey($_GET['seen'] ?? null) : '';
+// 0.3.0: the findings list (one row per Computer and finding, with its ticket) filters by finding instead.
+$isFindings = $list === 'findings';
+$platform = $split && !$isFindings ? Report::platformKey($_GET['platform'] ?? null) : '';
+$seen  = $split && !$isFindings ? Report::seenKey($_GET['seen'] ?? null) : '';
+$finding = $isFindings && in_array($_GET['finding'] ?? '', FindingPlan::FINDINGS, true) ? (string) $_GET['finding'] : '';
 $days  = Config::staleDays();
 $cut   = Report::staleCut(time(), $days);
 $start = max(0, (int) ($_GET['start'] ?? 0));
-$keep  = ['list' => $list] + ($split ? ['kind' => $kind] : []) + ($platform !== '' ? ['platform' => $platform] : []) + ($seen !== '' ? ['seen' => $seen] : []);
+$keep  = ['list' => $list] + ($split ? ['kind' => $kind] : []) + ($platform !== '' ? ['platform' => $platform] : []) + ($seen !== '' ? ['seen' => $seen] : []) + ($finding !== '' ? ['finding' => $finding] : []);
 
-$fetch = static fn (?int $limit, int $from) => $list === 'nosophos'
-    ? Report::computersWithoutEndpoint($from, $limit)
-    : Report::coverageList($list, $kind, $cut, $from, $limit, $platform, $seen);
+$findingRows = static function (?int $limit, int $from) use ($kind, $finding): array {
+    $all = TicketService::findingRows(Kind::ALL);
+    $rows = array_values(array_filter($all, static fn (array $r): bool => ($kind === Kind::ALL || $r['kind'] === $kind) && ($finding === '' || $r['finding'] === $finding)));
+    return ['rows' => array_slice($rows, $from, $limit), 'total' => count($rows), 'all' => count($all)];
+};
+$fetch = static fn (?int $limit, int $from) => match (true) {
+    $list === 'nosophos' => Report::computersWithoutEndpoint($from, $limit),
+    $isFindings          => $findingRows($limit, $from),
+    default              => Report::coverageList($list, $kind, $cut, $from, $limit, $platform, $seen),
+};
 
 if (isset($_GET['export'])) {
     $all = $fetch(null, 0);
     if ($list === 'nosophos') {
         Csv::send('sophosinfo-coverage-' . $list . '.csv', ['computer', 'serial', 'entity'],
             array_map(static fn (array $r): array => [$r['name'], $r['serial'], Dropdown::getDropdownName('glpi_entities', (int) $r['entities_id'])], $all['rows']));
+    }
+    if ($isFindings) {
+        $labelsF = FindingPlan::labels();
+        Csv::send('sophosinfo-coverage-findings-' . $kind . '.csv', ['computer', 'kind', 'finding', 'hostname', 'health', 'last_seen', 'high_alerts', 'ticket'],
+            array_map(static fn (array $r): array => [$r['name'], $r['kind'], $labelsF[$r['finding']], $r['endpoint']['hostname'] ?? '', $r['endpoint']['health_overall'] ?? '',
+                $r['endpoint']['last_seen_at'] ?? '', $r['high'], $r['tickets_id'] > 0 ? $r['tickets_id'] : ''], $all['rows']));
     }
     Csv::send('sophosinfo-coverage-' . $list . '-' . $kind . '.csv', ['hostname', 'type', 'os', 'serial', 'ipv4', 'health', 'last_seen', 'package', 'package_status', 'package_offered', 'link_status', 'link_method', 'computer', 'candidates'],
         array_map(static fn (array $r): array => [$r['hostname'], $r['type'], $r['os_name'], $r['serial'], $r['ipv4'], $r['health_overall'], $r['last_seen_at'],
@@ -64,10 +82,11 @@ $labels = [
     'contradicted' => __('Locked links to check', 'sophosinfo'),
     'nopackage'    => __('No protection package', 'sophosinfo'),
     'package'      => __('Package to upgrade', 'sophosinfo'),
+    'findings'     => __('Findings and tickets', 'sophosinfo'),
 ];
 $tabs = [];
 foreach (SOPHOS_COVERAGE_LISTS as $l) {
-    $tabs[] = ['label' => $labels[$l], 'url' => '?' . http_build_query(['list' => $l] + ($l !== 'nosophos' && $split ? ['kind' => $kind] + ($platform !== '' ? ['platform' => $platform] : []) + ($seen !== '' ? ['seen' => $seen] : []) : [])), 'active' => $l === $list];
+    $tabs[] = ['label' => $labels[$l], 'url' => '?' . http_build_query(['list' => $l] + ($l !== 'nosophos' && $split ? ['kind' => $kind] + ($l === 'findings' ? [] : ($platform !== '' ? ['platform' => $platform] : []) + ($seen !== '' ? ['seen' => $seen] : [])) : [])), 'active' => $l === $list];
 }
 
 Html::header(__('Sophos coverage', 'sophosinfo'), '', \GlpiPlugin\Pgnsuite\Menu::SECTOR, 'sophosinfo', 'coverage');
@@ -80,7 +99,9 @@ TemplateRenderer::getInstance()->display('@sophosinfo/coverage.html.twig', [
     'split'       => $split,
     'kind'        => $kind,
     'buttons'     => Kind::buttons($kind, $keep),
-    'groups'      => [
+    'groups'      => $isFindings ? [
+        ['label' => __('Finding:', 'sophosinfo'), 'items' => Report::filterButtons('finding', FindingPlan::labels(), $finding, $keep)],
+    ] : [
         ['label' => __('Platform:', 'sophosinfo'), 'items' => Report::filterButtons('platform', Report::PLATFORM, $platform, $keep)],
         ['label' => __('Seen within:', 'sophosinfo'), 'items' => Report::filterButtons('seen', Report::seenLabels(), $seen, $keep)],
     ],
@@ -97,5 +118,9 @@ TemplateRenderer::getInstance()->display('@sophosinfo/coverage.html.twig', [
     'computer_url' => $CFG_GLPI['root_doc'] . '/front/computer.form.php?id=',
     'scope'       => Report::scopeLabel(),
     'connections' => Report::connections(),
+    'finding_labels' => FindingPlan::labels(),
+    'can_ticket'  => $isFindings && TicketService::canCreate(),
+    'ticket_action' => $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/ticket.form.php',
+    'ticket_url'  => $CFG_GLPI['root_doc'] . '/front/ticket.form.php?id=',
 ]);
 Html::footer();

@@ -5,8 +5,8 @@ require SOPHOS_ROOT . '/install/install.php';
 
 $ddl = plugin_sophosinfo_schema_ddl('utf8mb4', 'utf8mb4_unicode_ci');
 
-$expected = ['connections', 'connections_entities', 'endpoints', 'matches', 'assets', 'alerts', 'licenses', 'events'];
-check('eight tables, all glpi_plugin_sophosinfo_*',
+$expected = ['connections', 'connections_entities', 'endpoints', 'matches', 'assets', 'alerts', 'licenses', 'events', 'tickets'];
+check('nine tables, all glpi_plugin_sophosinfo_*',
     array_keys($ddl) === array_map(fn($t) => 'glpi_plugin_sophosinfo_' . $t, $expected));
 
 $bad_keys = $bad_dates = $bad_name = [];
@@ -34,7 +34,7 @@ check('every key column is INT UNSIGNED', $bad_keys === [], implode(', ', $bad_k
 check('every date is TIMESTAMP NULL, never DATETIME', $bad_dates === [], implode(', ', $bad_dates));
 
 $all = implode("\n", $ddl);
-check('charset and collation applied', substr_count($all, 'DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci') === 8);
+check('charset and collation applied', substr_count($all, 'DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci') === 9);
 check('events: one row per connection, endpoint and type', str_contains($ddl['glpi_plugin_sophosinfo_events'], 'UNIQUE KEY `endpoint_type` (`connections_id`, `endpoint_sophos_id`, `type`)'));
 check('events keep no user, location, IP or hash', !preg_match('~`(user_id|location|ip|source_info|appSha256|group)`~', $ddl['glpi_plugin_sophosinfo_events']));
 check('no sentinel default on a nullable link (computers_id NULL)',
@@ -54,7 +54,7 @@ check('raw JSON kept on endpoints, alerts, licences (C13)',
     str_contains($ddl['glpi_plugin_sophosinfo_endpoints'], '`raw` MEDIUMTEXT')
     && str_contains($ddl['glpi_plugin_sophosinfo_alerts'], '`raw` MEDIUMTEXT')
     && str_contains($ddl['glpi_plugin_sophosinfo_licenses'], '`raw` MEDIUMTEXT'));
-$entity_tables = ['connections', 'connections_entities', 'endpoints', 'matches', 'assets', 'alerts', 'licenses', 'events'];
+$entity_tables = ['connections', 'connections_entities', 'endpoints', 'matches', 'assets', 'alerts', 'licenses', 'events', 'tickets'];
 $no_entity = array_filter($entity_tables, fn($t) => !str_contains($ddl['glpi_plugin_sophosinfo_' . $t], 'KEY `entities_id` (`entities_id`)'));
 check('every table carries an indexed entities_id', $no_entity === [], implode(', ', $no_entity));
 check('the secret column exists and is TEXT (GLPIKey ciphertext)',

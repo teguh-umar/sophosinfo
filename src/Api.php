@@ -22,6 +22,8 @@ use Throwable;
 final class Api
 {
     public const VERSION = 1;
+    /** Additive features within VERSION 1: 2 = ticketSummary() (0.3.0). */
+    public const REVISION = 2;
 
     private const E = 'glpi_plugin_sophosinfo_endpoints';
     private const M = 'glpi_plugin_sophosinfo_matches';
@@ -136,7 +138,68 @@ final class Api
         }
     }
 
+    /**
+     * Open tickets that people created from Sophos findings, in exactly the given entities (the
+     * Computer's entity at creation). Ids and finding keys only. Since REVISION 2 (0.3.0).
+     *
+     * @param list<int> $entityIds
+     * @return array{revision: int, open: array<string, int>, total_open: int,
+     *   tickets: list<array{tickets_id: int, finding: string, opened_at: string, status: int}>, synced_at: ?string, sync_ok: bool}
+     */
+    public static function ticketSummary(array $entityIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $entityIds), static fn (int $i): bool => $i >= 0)));
+        $tickets = [];
+        $connections = [];
+        try {
+            if ($ids !== []) {
+                global $DB;
+                $tickets = Tickets\TicketService::openInEntities($ids);
+                $connIds = [];
+                foreach ($DB->request(['SELECT' => ['connections_id'], 'DISTINCT' => true, 'FROM' => self::E, 'WHERE' => ['entities_id' => $ids]]) as $r) {
+                    $connIds[(int) $r['connections_id']] = true;
+                }
+                foreach ($DB->request(['SELECT' => ['id'], 'FROM' => self::C, 'WHERE' => ['entities_id' => $ids]]) as $r) {
+                    $connIds[(int) $r['id']] = true;
+                }
+                $connections = self::connectionRows(array_keys($connIds));
+            }
+        } catch (Throwable) {
+            $tickets = [];
+            $connections = [];
+        }
+        return self::ticketShape($tickets, $connections);
+    }
+
     // ---------------------------------------------------------------- pure (tested offline)
+
+    /**
+     * @param list<array{tickets_id: int, finding: string, opened_at: string, status: int}> $tickets newest first
+     * @param list<array{is_active: int|string, last_sync_status: string, last_sync_end: ?string}> $connections
+     * @return array<string, mixed>
+     */
+    public static function ticketShape(array $tickets, array $connections): array
+    {
+        $open = array_fill_keys(Tickets\FindingPlan::FINDINGS, 0);
+        $list = [];
+        foreach ($tickets as $t) {
+            $f = (string) $t['finding'];
+            if (!isset($open[$f])) {
+                continue;
+            }
+            $open[$f]++;
+            $list[] = ['tickets_id' => (int) $t['tickets_id'], 'finding' => $f, 'opened_at' => (string) $t['opened_at'], 'status' => (int) $t['status']];
+        }
+        [$syncedAt, $syncOk] = self::syncState($connections);
+        return [
+            'revision'   => self::REVISION,
+            'open'       => $open,
+            'total_open' => array_sum($open),
+            'tickets'    => $list,
+            'synced_at'  => $syncedAt,
+            'sync_ok'    => $syncOk,
+        ];
+    }
 
     /**
      * @param list<array<string, mixed>> $linked linked endpoint rows (computers_id, id, health_overall, last_seen_at,

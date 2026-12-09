@@ -59,7 +59,7 @@ check('status: unknown health, never seen is stale, null tamper, junk package dr
 
 // ---- public surface: the DB methods never throw toward a caller
 $src = (string) file_get_contents(SOPHOS_ROOT . '/src/Api.php');
-check('computerStatus and coverageSummary catch every error', substr_count($src, 'catch (Throwable)') === 2);
+check('computerStatus, coverageSummary and ticketSummary catch every error', substr_count($src, 'catch (Throwable)') === 3);
 check('the Api never calls Sophos and never writes', !str_contains($src, 'Client') && !preg_match('~->(insert|update|delete|updateOrInsert)\(~', $src));
 check('entity scope is the caller\'s list, not the session', !str_contains($src, 'getEntitiesRestrictCriteria'));
 

@@ -79,6 +79,12 @@ final class SuiteConfig
             'emptylabel' => __('Automatic: a Manufacturer named "Sophos", if any', 'sophosinfo')]);
         echo '</div>';
 
+        // 0.3.0: template of the tickets a person creates from a finding (Coverage > Findings and tickets, Computer tab).
+        echo '<div class="mb-3" style="max-width:32rem"><label class="form-label">' . __s('Ticket template for findings', 'sophosinfo') . '</label>';
+        \TicketTemplate::dropdown(['name' => 'tickets_template', 'value' => Config::ticketTemplate($cfg), 'entity' => -1, 'rand' => 'sophostt', 'readonly' => !$can,
+            'emptylabel' => __('None (the entity default applies)', 'sophosinfo')]);
+        echo '<div class="form-text">' . __s('Its predefined fields (category, technicians, group, ...) are applied to the ticket. A mandatory field must be predefined, otherwise the ticket is refused.', 'sophosinfo') . '</div></div>';
+
         if ($can) {
             echo Html::submit(_sx('button', 'Save'), ['name' => 'update', 'class' => 'btn btn-primary']);
         }

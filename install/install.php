@@ -216,6 +216,23 @@ function plugin_sophosinfo_schema_ddl(string $charset, string $collation): array
             KEY `endpoint_sophos_id` (`endpoint_sophos_id`),
             KEY `entities_id` (`entities_id`)
         ) $engine",
+
+        // 0.3.0: tickets a person created from a Sophos finding (Computer, finding, ticket). Dedup of the
+        // "Create ticket" button and the source of Api::ticketSummary(). The ticket itself stays in core.
+        'glpi_plugin_sophosinfo_tickets' => "CREATE TABLE `glpi_plugin_sophosinfo_tickets` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `computers_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `entities_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `finding` VARCHAR(16) NOT NULL DEFAULT '',
+            `tickets_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `users_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `date_creation` TIMESTAMP NULL DEFAULT NULL,
+            `date_mod` TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            KEY `computer_finding` (`computers_id`, `finding`),
+            KEY `tickets_id` (`tickets_id`),
+            KEY `entities_id` (`entities_id`)
+        ) $engine",
     ];
 }
 
