@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.0-rc2 (unreleased)
+
+0.3.0-rc1 was installed on the production server and its selfcheck passed. The user confirmed the five findings and
+asked for coverage exceptions.
+
+- **Coverage exceptions**, for Computers that cannot run Sophos (for example an HCI host that may not get an
+  EDR/AV agent).
+  - **Marking a Computer:** on Coverage > "Computers without Sophos", a user with the Sophos Info configuration
+    right marks a Computer as an exception. The mark needs:
+    - a reason: HCI / hypervisor host, appliance or embedded system, operating system not supported by Sophos,
+      vendor support forbids an agent, or other;
+    - a short note, which is required.
+  - **What changes:** the Computer leaves that list and appears on a new tab, **Exceptions**. That tab shows the
+    reason, the note, who marked it and when, a "Remove exception" button and CSV export.
+  - **The Computer's Sophos tab** shows the exception and its reason instead of "No Sophos endpoint is linked".
+  - **The note is plain text, 3 to 200 characters**, checked on the server: letters, digits, spaces and `. , : ; ( ) /
+    # & + ' _ -` only. Markup, quotes, URLs and code characters are refused, so the WAF has nothing to flag.
+  - The POST carries the Computer id, an action key (`set` / `remove`), the reason key, the note and the CSRF token.
+    The server checks the Sophos Info configuration right and that the Computer is readable, not deleted and not a
+    template.
+- **New table** `glpi_plugin_sophosinfo_exceptions`, one row per Computer. The Selfcheck checks it, and uninstall
+  drops it.
+- **Read API revision 3** (contract `Api::VERSION` still 1):
+  - `coverageSummary()` no longer counts an excepted Computer in `computers_without_sophos`;
+  - a new key, `computers_excepted`, gives their number;
+  - `ticketSummary()` reports `revision: 3`.
+  So the grcmanager coverage KRI no longer treats an HCI host as uncovered.
+
 ## 0.3.0-rc1 (unreleased)
 
 - **Tickets from Sophos findings, created by hand.** No cron creates tickets. A person creates one with a button.

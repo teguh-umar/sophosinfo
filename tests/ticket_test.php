@@ -72,7 +72,7 @@ $block = FindingView::block(14, ['health_bad', 'stale'], ['14|stale' => 9], true
 check('block: one row per finding, open ticket linked', substr_count($block, '<tr>') === 2 && str_contains($block, 'Ticket #9') && substr_count($block, '<form') === 1);
 check('block: nothing reported', str_contains(FindingView::block(14, [], [], true, '/a', '/b', $csrf), 'reports no finding'));
 
-// ---- Api::ticketShape (revision 2)
+// ---- Api::ticketShape (since revision 2; REVISION 3 adds coverage exceptions)
 $ok = ['is_active' => 1, 'last_sync_status' => 'ok', 'last_sync_end' => '2026-12-09 09:00:00'];
 $shape = Api::ticketShape([
     ['tickets_id' => 30, 'finding' => 'stale', 'opened_at' => '2026-12-09 08:00:00', 'status' => 1],
@@ -80,7 +80,7 @@ $shape = Api::ticketShape([
     ['tickets_id' => 10, 'finding' => 'stale', 'opened_at' => '2026-12-07 08:00:00', 'status' => 4],
     ['tickets_id' => 5, 'finding' => 'retired_key', 'opened_at' => '2026-12-01 08:00:00', 'status' => 1],
 ], [$ok]);
-check('revision 2', Api::REVISION === 2 && $shape['revision'] === 2 && Api::VERSION === 1);
+check('revision 3, contract version 1', Api::REVISION === 3 && $shape['revision'] === 3 && Api::VERSION === 1);
 check('open per finding, every key present', $shape['open'] === ['health_bad' => 1, 'alert_high' => 0, 'tamper_off' => 0, 'no_package' => 0, 'stale' => 2]);
 check('total open; unknown finding dropped', $shape['total_open'] === 3 && count($shape['tickets']) === 3);
 check('tickets keep the given order (newest first)', array_column($shape['tickets'], 'tickets_id') === [30, 20, 10]);

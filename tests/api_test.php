@@ -37,6 +37,7 @@ check('summary: health by the newest endpoint, unknown kept apart', $s['health']
 check('summary: stale includes never seen', $s['stale'] === 2 && $s['stale_days'] === 7);
 check('summary: no package and tamper off', $s['no_package'] === 1 && $s['tamper_off'] === 1);
 check('summary: computers without Sophos passed through', $s['computers_without_sophos'] === 6);
+check('summary: excepted Computers counted apart (REVISION 3)', $s['computers_excepted'] === 0 && Api::summarize([], 4, [], [], $now, 7, 3)['computers_excepted'] === 3);
 check('summary: alerts on the three severities only', $s['open_alerts'] === ['high' => 2, 'medium' => 0, 'low' => 1]);
 check('summary: sync state and version on top', $s['synced_at'] === '2026-12-09 09:00:00' && $s['sync_ok'] === true && $s['version'] === 1);
 check('summary: coverage cannot pass 100% (linked counts Computers)', $s['linked'] / ($s['linked'] + $s['computers_without_sophos']) <= 1);
@@ -44,7 +45,7 @@ $z = Api::summarize([], 0, [], [], $now, 7);
 check('summary: empty scope gives zeros and sync_ok false', $z['linked'] === 0 && $z['health'] === ['good' => 0, 'suspicious' => 0, 'bad' => 0, 'unknown' => 0]
     && $z['sync_ok'] === false && $z['synced_at'] === null);
 check('summary: same keys whatever the input (stable contract)', array_keys($s) === array_keys($z) && array_keys($s) === [
-    'version', 'endpoints', 'linked', 'computers_without_sophos', 'health', 'stale', 'stale_days', 'no_package', 'tamper_off', 'open_alerts', 'synced_at', 'sync_ok',
+    'version', 'endpoints', 'linked', 'computers_without_sophos', 'computers_excepted', 'health', 'stale', 'stale_days', 'no_package', 'tamper_off', 'open_alerts', 'synced_at', 'sync_ok',
 ]);
 check('summary: no name, address or Sophos id in the answer', !preg_match('~hostname|ipv4|sophos_id|login|serial|mac~', json_encode($s)));
 

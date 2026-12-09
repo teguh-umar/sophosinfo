@@ -419,7 +419,8 @@ final class Report
     }
 
     /**
-     * Coverage (a): Computers in the session's entities with no linked Sophos endpoint.
+     * Coverage (a): Computers in the session's entities with no linked Sophos endpoint, except the Computers marked
+     * as an exception (0.3.0-rc2: they cannot run Sophos; listed on Coverage > Exceptions).
      *
      * @return array{rows: list<array<string, mixed>>, total: int, all: int}
      */
@@ -432,7 +433,7 @@ final class Report
             'FROM'   => self::M,
             'WHERE'  => ['status' => self::linkedStatuses(), 'NOT' => ['computers_id' => null]],
         ]);
-        $where = self::allOf(...$base, ...[['NOT' => ['c.id' => $linked]]]);
+        $where = self::allOf(...$base, ...[['NOT' => ['c.id' => $linked]], ['NOT' => ['c.id' => Exceptions::subQuery()]]]);
         $total = (int) ($DB->request(['COUNT' => 'cpt', 'FROM' => 'glpi_computers AS c', 'WHERE' => $where])->current()['cpt'] ?? 0);
         $all = (int) ($DB->request(['COUNT' => 'cpt', 'FROM' => 'glpi_computers AS c', 'WHERE' => $base])->current()['cpt'] ?? 0);
         $q = ['SELECT' => ['c.id', 'c.name', 'c.serial', 'c.entities_id'], 'FROM' => 'glpi_computers AS c', 'WHERE' => $where, 'ORDER' => ['c.name ASC', 'c.id ASC']];

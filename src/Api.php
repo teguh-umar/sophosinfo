@@ -22,8 +22,9 @@ use Throwable;
 final class Api
 {
     public const VERSION = 1;
-    /** Additive features within VERSION 1: 2 = ticketSummary() (0.3.0). */
-    public const REVISION = 2;
+    /** Additive features within VERSION 1: 2 = ticketSummary() (0.3.0); 3 = coverage exceptions: computers_excepted, and
+     *  computers_without_sophos no longer counts an excepted Computer (0.3.0-rc2). */
+    public const REVISION = 3;
 
     private const E = 'glpi_plugin_sophosinfo_endpoints';
     private const M = 'glpi_plugin_sophosinfo_matches';
@@ -112,8 +113,10 @@ final class Api
             $without = (int) ($DB->request([
                 'COUNT' => 'cpt',
                 'FROM'  => 'glpi_computers AS c',
-                'WHERE' => [$computers, ['NOT' => ['c.id' => $linkedAny]]],
+                'WHERE' => [$computers, ['NOT' => ['c.id' => $linkedAny]], ['NOT' => ['c.id' => Exceptions::subQuery()]]],
             ])->current()['cpt'] ?? 0);
+            // 0.3.0-rc2 (REVISION 3): Computers marked as an exception (they cannot run Sophos) are counted apart.
+            $excepted = Exceptions::countInEntities($ids);
 
             $alerts = [];
             foreach ($DB->request([
@@ -132,7 +135,7 @@ final class Api
             foreach ($DB->request(['SELECT' => ['id'], 'FROM' => self::C, 'WHERE' => ['entities_id' => $ids]]) as $r) {
                 $connIds[(int) $r['id']] = true;
             }
-            return self::summarize($linked, $without, $alerts, self::connectionRows(array_keys($connIds)), time(), $staleDays);
+            return self::summarize($linked, $without, $alerts, self::connectionRows(array_keys($connIds)), time(), $staleDays, $excepted);
         } catch (Throwable) {
             return self::summarize([], 0, [], [], time(), $staleDays);
         }
@@ -206,11 +209,11 @@ final class Api
      *   tamper_enabled, package_status, connections_id); several per Computer allowed
      * @param array<string, int> $alerts open alert count per severity
      * @param list<array{is_active: int|string, last_sync_status: string, last_sync_end: ?string}> $connections
-     * @return array{version: int, endpoints: int, linked: int, computers_without_sophos: int,
+     * @return array{version: int, endpoints: int, linked: int, computers_without_sophos: int, computers_excepted: int,
      *   health: array{good: int, suspicious: int, bad: int, unknown: int}, stale: int, stale_days: int, no_package: int,
      *   tamper_off: int, open_alerts: array{high: int, medium: int, low: int}, synced_at: ?string, sync_ok: bool}
      */
-    public static function summarize(array $linked, int $without, array $alerts, array $connections, int $now, int $staleDays): array
+    public static function summarize(array $linked, int $without, array $alerts, array $connections, int $now, int $staleDays, int $excepted = 0): array
     {
         $chosen = AvPlan::chooseEndpoints($linked);
         $health = array_fill_keys([...self::HEALTH, 'unknown'], 0);
@@ -236,6 +239,7 @@ final class Api
             'endpoints'                => count($linked),
             'linked'                   => count($chosen),
             'computers_without_sophos' => max(0, $without),
+            'computers_excepted'       => max(0, $excepted),
             'health'                   => $health,
             'stale'                    => $stale,
             'stale_days'               => $staleDays,

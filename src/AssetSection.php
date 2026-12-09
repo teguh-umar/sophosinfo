@@ -63,6 +63,14 @@ final class AssetSection
             'ORDER' => ['e.last_seen_at DESC', 'e.id ASC'],
         ]), false);
 
+        // 0.3.0-rc2: a Computer marked as unable to run Sophos says so, with its reason.
+        $exceptionText = '';
+        $x = $endpoints === [] ? Exceptions::get($cid) : null;
+        if ($x !== null) {
+            $exceptionText = sprintf(__('Marked as a coverage exception (it cannot run Sophos): %1$s - %2$s', 'sophosinfo'),
+                Exceptions::reasonLabels()[(string) $x['reason']] ?? (string) $x['reason'], (string) $x['note']);
+        }
+
         $asset = $DB->request(['FROM' => 'glpi_plugin_sophosinfo_assets', 'WHERE' => ['itemtype' => 'Computer', 'items_id' => $cid]])->current();
 
         $alerts = [];
@@ -102,7 +110,7 @@ final class AssetSection
         }
 
         echo self::body($endpoints, $asset === null ? null : (int) $asset['endpoints_id'], $alerts, $alertTotal,
-            $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/alert.php?kind=all', Config::staleDays(), $events, $findingsHtml);
+            $CFG_GLPI['root_doc'] . '/plugins/sophosinfo/front/alert.php?kind=all', Config::staleDays(), $events, $findingsHtml, $exceptionText);
     }
 
     /**
@@ -112,14 +120,18 @@ final class AssetSection
      * @param list<array<string, mixed>> $alerts newest first, at most ALERT_LIMIT
      * @param list<array<string, mixed>> $events newest first: one row per event type, repeats merged
      * @param string $findingsHtml the Findings block (built by Tickets\FindingView, already escaped)
+     * @param string $exceptionText plain text: why the Computer is a coverage exception (escaped here)
      */
-    public static function body(array $endpoints, ?int $chosenEndpoint, array $alerts, int $alertTotal, string $alertsUrl, int $staleDays, array $events = [], string $findingsHtml = ''): string
+    public static function body(array $endpoints, ?int $chosenEndpoint, array $alerts, int $alertTotal, string $alertsUrl, int $staleDays, array $events = [], string $findingsHtml = '', string $exceptionText = ''): string
     {
         $e = static fn ($s): string => htmlescape((string) $s);
         $yn = static fn ($v): string => $v === null ? '-' : ((int) $v === 1 ? __s('Yes') : __s('No'));
         $linked = array_values(array_filter($endpoints, static fn ($r) => $r['status'] !== 'proposed'));
         $proposed = array_values(array_filter($endpoints, static fn ($r) => $r['status'] === 'proposed'));
 
+        if ($endpoints === [] && $exceptionText !== '') {
+            return '<p class="text-muted">' . $e($exceptionText) . '</p>';
+        }
         if ($endpoints === []) {
             return '<p class="text-muted">' . __s('No Sophos endpoint is linked to this Computer. See Sophos Info > Coverage.', 'sophosinfo') . '</p>';
         }

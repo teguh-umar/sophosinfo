@@ -233,6 +233,22 @@ function plugin_sophosinfo_schema_ddl(string $charset, string $collation): array
             KEY `tickets_id` (`tickets_id`),
             KEY `entities_id` (`entities_id`)
         ) $engine",
+
+        // 0.3.0-rc2: Computers that cannot run Sophos (HCI host, appliance...). One row per Computer; reason is a
+        // fixed key, note short plain text. They leave "Computers without Sophos" and the Api's count.
+        'glpi_plugin_sophosinfo_exceptions' => "CREATE TABLE `glpi_plugin_sophosinfo_exceptions` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `computers_id` INT UNSIGNED NOT NULL,
+            `entities_id` INT UNSIGNED NOT NULL DEFAULT 0,
+            `reason` VARCHAR(16) NOT NULL DEFAULT '',
+            `note` VARCHAR(255) NOT NULL DEFAULT '',
+            `users_id` INT UNSIGNED NULL DEFAULT NULL,
+            `date_creation` TIMESTAMP NULL DEFAULT NULL,
+            `date_mod` TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `computers_id` (`computers_id`),
+            KEY `entities_id` (`entities_id`)
+        ) $engine",
     ];
 }
 
