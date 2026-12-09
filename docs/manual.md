@@ -1,6 +1,6 @@
 # Sophos Info (`sophosinfo`) - Manual Penggunaan
 
-> Versi didokumentasikan: **0.2.0** · Status plugin: **0.2.0 (final)** · Disusun: 2026-12-09
+> Versi didokumentasikan: **0.3.0** · Status plugin: **0.3.0 (final)** · Disusun: 2026-12-09
 
 ## 1. Ringkasan
 
@@ -50,6 +50,8 @@ Rincian per halaman, sesuai pemeriksaan di kode:
 | Melihat Setup, daftar koneksi, dan halaman koneksi | **Configuration and link decisions** - **Read** |
 | Menyimpan opsi, menambah atau mengubah atau menghapus koneksi, **Test connection**, **Sync now**, menyimpan Licence coverage | **Configuration and link decisions** - **Update** |
 | Accept, Reject, link ke Computer, No Computer, Unlock | **Configuration and link decisions** - **Update** |
+| **Mark as exception** dan **Remove exception** (Coverage) | **Configuration and link decisions** - **Update** |
+| **Create ticket** dari temuan Sophos | **Pages and Computer section** - **Read** dan hak GLPI **Ticket - Create**, serta akses baca ke Computer-nya |
 
 Catatan:
 
@@ -104,6 +106,7 @@ Bagian **Settings**:
 | **Propose links found by IP address only** | Mengaktifkan proposal berdasarkan IP. IP tidak pernah menautkan otomatis |
 | **More placeholder serial numbers to ignore** | Satu serial per baris (maksimal 50 baris, 64 karakter). Serial umum seperti "To be filled by O.E.M." selalu diabaikan |
 | **Manufacturer of the Antivirus row** | Manufacturer pada baris Antivirus; pilihan kosong berarti "Automatic: a Manufacturer named "Sophos", if any" |
+| **Ticket template for findings** | Opsional (sejak 0.3.0). Template tiket untuk tiket yang dibuat dari temuan Sophos. Predefined field-nya (kategori, teknisi, grup, urgensi, dan sebagainya) diterapkan ke tiket. Field **mandatory** yang tidak di-predefine membuat tiket ditolak dengan pesan yang menyebut field tersebut. Kosong berarti tanpa template (default entity berlaku) |
 
 ### Licence coverage
 
@@ -193,13 +196,53 @@ Setiap daftar menampilkan "N of M", dan ekspor CSV. Daftar endpoint dapat difilt
 
 | Daftar | Isi |
 |---|---|
-| **Computers without Sophos** | Computer (bukan deleted, bukan template) yang tidak tertaut ke endpoint. Proposal tidak dihitung sebagai tautan |
+| **Computers without Sophos** | Computer (bukan deleted, bukan template) yang tidak tertaut ke endpoint dan **bukan pengecualian**. Proposal tidak dihitung sebagai tautan. Pengguna dengan hak Update melihat form **Mark as exception** pada tiap baris |
 | **Endpoints without a Computer** | Endpoint Sophos tanpa Computer yang ditemukan lewat hostname, serial, MAC, atau IP |
 | **Proposals and ambiguous** | Proposal IP dan endpoint ambigu; tempat keputusan dibuat |
 | **Not seen for N days** | Endpoint yang lama tidak terlihat |
 | **Locked links to check** | Tautan terkunci yang bertentangan dengan data terbaru |
 | **No protection package** | Endpoint tanpa protection package; tetapkan paket di Sophos Central |
 | **Package to upgrade** | Endpoint yang paketnya "upgradable" (misalnya paket sensor saja) atau sudah tidak ditawarkan tenant |
+| **Findings and tickets** | Sejak 0.3.0. Satu baris per Computer per temuan, dengan tiket terbukanya atau tombol **Create ticket**. Filter **Finding** dan saklar Servers / Workstations / All berlaku |
+| **Exceptions** | Sejak 0.3.0. Computer yang ditandai tidak dapat dipasangi Sophos, beserta alasan, keterangan, siapa, dan kapan; tombol **Remove exception** |
+
+#### Tiket dari temuan Sophos
+
+Sejak 0.3.0, tiket untuk temuan Sophos **dibuat manual** oleh orang dengan tombol. Tidak ada tiket otomatis. Lima temuan dinilai per Computer pada sinkronisasi terakhir, lewat endpoint tertaut yang paling baru terlihat (sama dengan baris Antivirus-nya):
+
+| Temuan | Kapan berlaku |
+|---|---|
+| **Health bad** | Health keseluruhan endpoint "bad" |
+| **Open high-severity alert** | Ada alert terbuka dengan severity high pada salah satu endpoint tertaut |
+| **Tamper protection off** | Tamper protection mati |
+| **No protection package** | Endpoint tanpa protection package |
+| **Not seen recently** | Tidak terlihat lebih lama dari batas "Days before an endpoint counts as not seen", atau belum pernah terlihat |
+
+Tombol **Create ticket** ada di **Coverage → Findings and tickets** dan di blok **Findings** pada bagian Sophos di Computer. Sebelum membuat tiket, server memeriksa:
+
+- hak **Ticket - Create**;
+- bahwa Computer dapat dibaca;
+- bahwa temuan masih berlaku;
+- bahwa belum ada tiket terbuka dari Sophos Info untuk Computer dan temuan yang sama. Bila sudah ada, halaman langsung membuka tiket itu dan tidak membuat tiket baru.
+
+Tiket yang dibuat:
+
+- bertipe **Incident**, di entity Computer, dengan Computer tertaut;
+- judulnya "Sophos: <temuan> - <Computer>";
+- isinya ringkasan nilai dari sinkronisasi terakhir, berupa teks sederhana tanpa tautan.
+
+Selama tiket terbuka (status New, Assigned, Planned, atau Waiting), baris temuan menampilkan **Ticket #N**. Sophos Info tidak pernah mengubah, menyelesaikan, atau menutup tiket.
+
+#### Pengecualian: Computer yang tidak dapat dipasangi Sophos
+
+Sejak 0.3.0, Computer yang memang tidak dapat dipasangi agent (misalnya host **HCI**) dapat ditandai sebagai **pengecualian**:
+
+1. Buka **Coverage → Computers without Sophos**.
+2. Pada baris Computer, pilih **alasan**: HCI / hypervisor host, Appliance or embedded system, Operating system not supported by Sophos, Vendor support forbids an agent, atau Other.
+3. Isi **keterangan**. Keterangan wajib, 3 sampai 200 karakter, dan hanya boleh berisi huruf, angka, spasi, dan `. , : ; ( ) / # & + ' _ -`. Tag, tanda kutip, dan URL ditolak karena aturan WAF.
+4. Klik **Mark as exception**.
+
+Computer itu pindah ke daftar **Exceptions**. Di sana alasan, keterangan, siapa yang menandai, dan kapan ditampilkan. Bagian Sophos pada Computer juga menampilkan alasannya. Pengecualian tidak dihitung sebagai "Computers without Sophos", baik di halaman maupun di API untuk KRI. **Remove exception** mengembalikan Computer ke daftar semula. Diperlukan hak **Configuration and link decisions - Update**.
 
 #### Resep: Computer yang belum diinventarisasi GLPI
 
@@ -258,7 +301,9 @@ Tab **ICT Tools** pada Computer, bagian **Sophos**, menampilkan untuk tiap endpo
 - **Open alerts**: lima alert terbaru, dengan tautan **All alerts**
 - **Recent events**: **maksimal 5 tipe event**, satu baris per tipe dengan kejadian terbaru, dan keterangan "N times since ..." bila tipe itu berulang
 
-Bila belum ada endpoint tertaut, bagian ini menyarankan membuka Sophos Info → Coverage.
+Sejak 0.3.0, sebelum **Open alerts** ada blok **Findings**: temuan Computer ini, masing-masing dengan tiket terbukanya (**Ticket #N**) atau tombol **Create ticket** (lihat "Tiket dari temuan Sophos").
+
+Bila belum ada endpoint tertaut, bagian ini menyarankan membuka Sophos Info → Coverage. Bila Computer ditandai sebagai pengecualian, bagian ini menampilkan alasan dan keterangannya.
 
 ### Search options Computer
 
@@ -273,6 +318,7 @@ Bagian ini untuk administrator. Sejak 0.2.0, plugin menyediakan API baca publik 
 | Method | Isi |
 |---|---|
 | `coverageSummary(entityIds, kind)` | Angka untuk tepat entity yang diberikan; `kind` = server, workstation, atau all. Berisi: jumlah endpoint dan Computer tertaut, **Computers without Sophos**, health (good, suspicious, bad, unknown), stale (beserta jumlah hari batasnya), tanpa package, tamper protection mati, open alerts per severity (high, medium, low), waktu sinkronisasi (`synced_at`), dan `sync_ok` |
+| `ticketSummary(entityIds)` | Sejak 0.3.0 (`Api::REVISION` 2). Tiket terbuka yang dibuat dari temuan Sophos pada entity tersebut: jumlah per temuan, total, daftar (nomor tiket, temuan, waktu dibuka, status) dari yang terbaru, `synced_at`, dan `sync_ok`. Dipakai grcbridge untuk KRI "Sophos open tickets" |
 | `computerStatus(computersId)` | Status Sophos satu Computer: health, last seen, stale atau tidak, tamper protection, status package, open alerts per severity, `synced_at`, dan `sync_ok`; `null` bila Computer tidak punya endpoint tertaut |
 
 Sifat API:
@@ -284,11 +330,13 @@ Sifat API:
 - Tidak melempar error: bila gagal, hasilnya `null` atau nol dengan `sync_ok` bernilai false.
 - `sync_ok` bernilai **false** bila sinkronisasi terakhir salah satu koneksi yang relevan gagal, atau tidak ada koneksi aktif. Dalam hal itu pemanggil (grcbridge) menandai nilai KRI sebagai **tidak mutakhir** dan tidak menulis angka.
 
-Tidak ada tindakan pengguna di Sophos Info untuk fitur ini; tidak ada halaman atau opsi baru. Pemetaan KRI diatur di grcbridge.
+Sejak 0.3.0 `Api::REVISION` bernilai **3** (`Api::VERSION` tetap 1): `coverageSummary` tidak menghitung Computer pengecualian sebagai `computers_without_sophos`, dan kunci baru `computers_excepted` memuat jumlahnya.
+
+Tidak ada tindakan pengguna di Sophos Info untuk API ini. Pemetaan KRI diatur di grcbridge.
 
 ### Privasi dan data yang disimpan
 
-Plugin menyimpan salinan data berikut: endpoint (hostname, OS, serial, IP/MAC untuk pencocokan, health, produk, group, **last logged-on user**, waktu terakhir terlihat), alert, lisensi, dan event. Untuk event yang disimpan: tipe, **pesan**, severity, waktu, dan jumlah. **Tidak disimpan** dari event: user id, IP, lokasi, dan file hash. Client secret disimpan terenkripsi dan tidak pernah ditampilkan.
+Plugin menyimpan salinan data berikut: endpoint (hostname, OS, serial, IP/MAC untuk pencocokan, health, produk, group, **last logged-on user**, waktu terakhir terlihat), alert, lisensi, dan event. Untuk event yang disimpan: tipe, **pesan**, severity, waktu, dan jumlah. **Tidak disimpan** dari event: user id, IP, lokasi, dan file hash. Client secret disimpan terenkripsi dan tidak pernah ditampilkan. Sejak 0.3.0 plugin juga menyimpan tiket yang dibuat dari temuan (Computer, temuan, nomor tiket, pembuat) dan pengecualian coverage (Computer, alasan, keterangan, pembuat, waktu).
 
 ## 8. Instalasi & upgrade
 
@@ -334,11 +382,12 @@ Setelah pemasangan: buat koneksi (bagian 4), jalankan **Test connection**, aktif
 
 ## 10. Status verifikasi
 
-Versi yang didokumentasikan adalah **0.2.0** (final). Hasil verifikasi yang tercatat:
+Versi yang didokumentasikan adalah **0.3.0** (final). Hasil verifikasi yang tercatat:
 
 - Pengujian offline lulus.
-- Upgrade di staging dari 0.1.2 ke 0.2.0-rc1 lulus, dengan penelusuran halaman (crawl) **PASS**.
-- Probe `Api` di staging dengan data fiktif memberi hasil yang benar.
-- 0.2.0-rc1 terpasang di server produksi.
+- Upgrade di staging dari 0.2.0 ke 0.3.0-rc1 dan ke 0.3.0-rc2 lulus, dengan penelusuran halaman (crawl) **PASS**.
+- Uji end-to-end di staging: dua tiket dibuat lewat kode plugin, deduplikasi dan penolakan berjalan, dan `ticketSummary` serta KRI grcbridge memberi hasil yang benar. Data uji dihapus sesudahnya.
+- Probe pengecualian di staging dengan data fiktif memberi hasil yang benar.
+- 0.3.0-rc1 dan 0.3.0-rc2 terpasang di server produksi dengan selfcheck lulus.
 
-Belum tersedia pada versi ini: kredensial organisation atau partner, halaman detail endpoint, kartu dashboard, pembuatan tiket atau finding dari alert, dan tipe item selain Computer.
+Belum tersedia pada versi ini: kredensial organisation atau partner, halaman detail endpoint, kartu dashboard, tiket otomatis (tiket selalu dibuat manual), dan tipe item selain Computer.

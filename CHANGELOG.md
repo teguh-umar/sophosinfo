@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (2026-12-09)
+
+The code of this release is the code of 0.3.0-rc2, unchanged. 0.3.0-rc2 was installed on the production server
+before this release, and its selfcheck passed. This release contains:
+- tickets created by hand from the five Sophos findings, which the user confirmed (rc1);
+- coverage exceptions for Computers that cannot run Sophos (rc2);
+- read API revision 3: `ticketSummary()` and `computers_excepted`.
+
+The user manual is updated to 0.3.0.
+
 ## 0.3.0-rc2 (unreleased)
 
 0.3.0-rc1 was installed on the production server and its selfcheck passed. The user confirmed the five findings and
