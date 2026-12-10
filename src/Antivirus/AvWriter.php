@@ -18,9 +18,11 @@ final class AvWriter
      * Runs the whole pass. Never restricted to a session: the scope was applied when the links were made.
      *
      * @param list<int>|null $skipConnections connections whose links must not count (a connection being purged)
-     * @return array{created: int, updated: int, kept: int, deleted: int, recreated: int}
+     * @param list<int> $syncedConnections connections synchronised successfully in this run: their unchanged rows get
+     *        date_mod = now (0.3.1)
+     * @return array{created: int, updated: int, kept: int, deleted: int, recreated: int, touched: int}
      */
-    public static function run(?array $skipConnections = null): array
+    public static function run(?array $skipConnections = null, array $syncedConnections = []): array
     {
         global $DB;
 
@@ -69,7 +71,7 @@ final class AvWriter
         }
 
         $cfg = Config::all();
-        $actions = AvPlan::plan($linked, $licenses, $assets, $avRows, time(), Config::staleDays($cfg), self::manufacturer(Config::manufacturerId($cfg)));
+        $actions = AvPlan::plan($linked, $licenses, $assets, $avRows, time(), Config::staleDays($cfg), self::manufacturer(Config::manufacturerId($cfg)), $syncedConnections);
         return self::apply($actions);
     }
 
@@ -84,13 +86,14 @@ final class AvWriter
 
     /**
      * @param list<array<string, mixed>> $actions
-     * @return array{created: int, updated: int, kept: int, deleted: int, recreated: int}
+     * @return array{created: int, updated: int, kept: int, deleted: int, recreated: int, touched: int}
      */
     public static function apply(array $actions): array
     {
         global $DB;
-        $n = ['created' => 0, 'updated' => 0, 'kept' => 0, 'deleted' => 0, 'recreated' => 0];
+        $n = ['created' => 0, 'updated' => 0, 'kept' => 0, 'deleted' => 0, 'recreated' => 0, 'touched' => 0];
         $now = date('Y-m-d H:i:s');
+        $touch = [];
 
         foreach ($actions as $a) {
             $cid = (int) $a['items_id'];
@@ -115,6 +118,9 @@ final class AvWriter
                 case 'keep':
                     self::saveAsset($a['asset_id'], $cid, $a['asset'], $now);
                     $n['kept']++;
+                    if (!empty($a['touch'])) {
+                        $touch[] = (int) $a['av_id'];
+                    }
                     break;
                 case 'delete':
                     if ($a['av_id'] !== null) {
@@ -125,6 +131,12 @@ final class AvWriter
                     break;
             }
         }
+        // 0.3.1: date_mod only, written directly: no field changed, so no history line and no hooks (the user's
+        // decision: date_mod shows the last good sync that confirmed the row, for grcmanager's freshness rule).
+        foreach (array_chunk($touch, 500) as $ids) {
+            $DB->update('glpi_itemantiviruses', ['date_mod' => $now], ['id' => $ids]);
+        }
+        $n['touched'] = count($touch);
         return $n;
     }
 

@@ -92,4 +92,11 @@ check('the log never prints an exception from the Antivirus pass unbounded', str
 check('Sync now only queues (lastrun = null), never pulls', preg_match('~function queueNow\(\).*?\'lastrun\' => null~s', $src) === 1
     && !preg_match('~function queueNow\(\).*?(syncOne|fetchFromSophos)~s', $src));
 
+// 0.3.1: date_mod refresh only for connections that synced ok in this run (the user's decision).
+check('0.3.1: a connection counts as synced only after its ok record', strpos($src, '$synced[] = $id;') > strpos($src, 'Connection::recordSync($id, \'ok\'')
+    && strpos($src, '$synced[] = $id;') < strpos($src, 'catch (\Throwable $e)'));
+check('0.3.1: the Antivirus pass receives the synced connections', str_contains($src, '[AvWriter::class, \'run\'])(null, $synced)'));
+$w = (string) file_get_contents(SOPHOS_ROOT . '/src/Antivirus/AvWriter.php');
+check('0.3.1: the touch writes date_mod only, directly (no history line)', str_contains($w, '$DB->update(\'glpi_itemantiviruses\', [\'date_mod\' => $now], [\'id\' => $ids]);'));
+
 done();

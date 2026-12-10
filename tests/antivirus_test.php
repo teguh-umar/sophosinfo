@@ -66,6 +66,18 @@ foreach ($plan as $a) {
     $by[$a['items_id']] = $a;
 }
 check('unchanged row: keep, no write to the Antivirus row', $by[10]['op'] === 'keep' && $by[10]['av_id'] === 500);
+check('0.3.1: no synced connection given: nothing touched', $by[10]['touch'] === false);
+$t = [];
+foreach (AvPlan::plan($linked, $lic, $assets, $avRows, $now, 7, 5, [1]) as $a) {
+    $t[$a['items_id']] = $a;
+}
+check('0.3.1: connection synced ok: the unchanged row is touched (date_mod)', $t[10]['op'] === 'keep' && $t[10]['touch'] === true);
+check('0.3.1: touching changes nothing else in the plan', array_column($t, 'op', 'items_id') === array_column($plan, 'op', 'items_id'));
+$t2 = [];
+foreach (AvPlan::plan($linked, $lic, $assets, $avRows, $now, 7, 5, [2]) as $a) {
+    $t2[$a['items_id']] = $a;
+}
+check('0.3.1: another connection synced, not this one: not touched (a stuck sync shows)', $t2[10]['touch'] === false);
 check('new Computer: create, not counted as re-created', $by[11]['op'] === 'create' && $by[11]['recreated'] === false && $by[11]['asset_id'] === null);
 check('remembered row gone: create again, counted', $by[12]['op'] === 'create' && $by[12]['recreated'] === true && $by[12]['asset_id'] === 2);
 check('remembered id now on another Computer: never touched, a new row is created', $by[13]['op'] === 'create' && $by[13]['recreated'] === true);

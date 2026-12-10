@@ -24,9 +24,12 @@ final class AvPlan
      * @param array<int, list<array{covers: string, end_at: ?string}>> $licenses connections_id => licences
      * @param array<int, array{id: int|string, itemantiviruses_id: int|string|null}> $assets items_id => assets row
      * @param array<int, array<string, mixed>> $avRows ItemAntivirus id => row (only ids from $assets)
+     * @param list<int> $syncedConnections connections synchronised successfully in this run (0.3.1): an unchanged row
+     *        whose endpoint comes from one of them is 'touched' (date_mod = now), so date_mod says "confirmed by Sophos
+     *        at the last good sync". A row from a failed connection keeps its date_mod, so a stuck sync shows.
      * @return list<array<string, mixed>> actions: create | update | keep | delete
      */
-    public static function plan(array $linked, array $licenses, array $assets, array $avRows, int $now, int $staleDays, int $manufacturerId): array
+    public static function plan(array $linked, array $licenses, array $assets, array $avRows, int $now, int $staleDays, int $manufacturerId, array $syncedConnections = []): array
     {
         $chosen = self::chooseEndpoints($linked);
         $actions = [];
@@ -52,7 +55,8 @@ final class AvPlan
             }
             $changes = self::changes($row, $values);
             $actions[] = $changes === []
-                ? ['op' => 'keep', 'items_id' => $cid, 'av_id' => $avId, 'asset' => $asset, 'asset_id' => (int) $stored['id']]
+                ? ['op' => 'keep', 'items_id' => $cid, 'av_id' => $avId, 'asset' => $asset, 'asset_id' => (int) $stored['id'],
+                    'touch' => in_array((int) $e['connections_id'], array_map('intval', $syncedConnections), true)]
                 : ['op' => 'update', 'items_id' => $cid, 'av_id' => $avId, 'changes' => $changes, 'asset' => $asset, 'asset_id' => (int) $stored['id']];
         }
 

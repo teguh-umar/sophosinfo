@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.1-rc1 (unreleased)
+
+- **The Antivirus row's `date_mod` is refreshed on every good sync** (the user's decision, for grcmanager's ISO A.8.7
+  evidence; grcmanager treats an Antivirus row older than 7 days as stale).
+  - Until now an unchanged "Sophos Central" row was left alone, so its `date_mod` showed the last real change.
+  - Now, at the end of each sync run, every unchanged row of the plugin gets `date_mod` = now, but only when its
+    endpoint comes from a connection that synchronised **successfully in that run**.
+  - A row from a connection whose sync failed keeps its `date_mod`, so a stuck sync still shows as stale.
+  - Only `date_mod` is written, directly. No value changed, so no line is added to the Computer's history and no
+    hook runs.
+  - Changed rows were already written through GLPI (with history), and that is unchanged.
+  - The cron log line adds "(N date refreshed)".
+- No change to the pages, the schema, the Api or the values written.
+
 ## 0.3.0 (2026-12-09)
 
 The code of this release is the code of 0.3.0-rc2, unchanged. 0.3.0-rc2 was installed on the production server

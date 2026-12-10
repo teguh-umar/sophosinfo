@@ -58,6 +58,7 @@ final class Cron
         $fetch ??= [self::class, 'fetchFromSophos'];
         $done = 0;
 
+        $synced = [];
         $connections = [];
         foreach ($DB->request(['FROM' => Connection::TABLE, 'WHERE' => ['is_active' => 1], 'ORDER' => 'id']) as $row) {
             $connections[] = $row;
@@ -71,6 +72,7 @@ final class Cron
                 $counts = self::syncOne($conn, $fetch);
                 Connection::recordSync($id, 'ok', '', null, date('Y-m-d H:i:s'), $counts);
                 $task->addVolume($counts['endpoints']);
+                $synced[] = $id;
                 $task->log(sprintf('%s: ok, %s', (string) $conn['name'], self::countLine($counts)));
                 $done = 1;
             } catch (\Throwable $e) {
@@ -95,13 +97,15 @@ final class Cron
         }
 
         try {
-            $n = ($avPass ?? [AvWriter::class, 'run'])();
+            // 0.3.1: unchanged rows of the connections that synced ok get date_mod = now.
+            $n = ($avPass ?? [AvWriter::class, 'run'])(null, $synced);
             $task->log(sprintf(
-                'Antivirus rows: %d created (%d re-created after removal), %d updated, %d unchanged, %d removed',
+                'Antivirus rows: %d created (%d re-created after removal), %d updated, %d unchanged (%d date refreshed), %d removed',
                 (int) $n['created'],
                 (int) $n['recreated'],
                 (int) $n['updated'],
                 (int) $n['kept'],
+                (int) ($n['touched'] ?? 0),
                 (int) $n['deleted']
             ));
             \Config::setConfigurationValues(Config::CONTEXT, [Config::LAST_AV_COUNTS => date('Y-m-d H:i:s') . ' ' . self::countLine($n)]);
