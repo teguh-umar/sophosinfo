@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 (2026-12-10)
+
+The code of this release is the code of 0.3.1-rc1, unchanged. 0.3.1-rc1 was installed on the production server
+before this release, and its selfcheck passed. This release contains the Antivirus row's `date_mod` refreshed on each
+good sync (rc1). The user manual is updated to 0.3.1.
+
 ## 0.3.1-rc1 (unreleased)
 
 - **The Antivirus row's `date_mod` is refreshed on every good sync** (the user's decision, for grcmanager's ISO A.8.7

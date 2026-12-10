@@ -1,6 +1,6 @@
 # Sophos Info (`sophosinfo`) - Manual Penggunaan
 
-> Versi didokumentasikan: **0.3.0** · Status plugin: **0.3.0 (final)** · Disusun: 2026-12-09
+> Versi didokumentasikan: **0.3.1** · Status plugin: **0.3.1 (final)** · Disusun: 2026-12-10
 
 ## 1. Ringkasan
 
@@ -281,6 +281,8 @@ Pada setiap Computer yang tertaut, plugin memelihara satu baris **Sophos Central
 | **Expiration** | Tanggal akhir lisensi yang menutup jenis endpoint itu (server atau workstation); kosong bila lisensi perpetual atau tidak ada |
 | **Signature version** | **Selalu kosong**, karena API Sophos tidak menyediakan versi signature |
 
+Sejak 0.3.1, kolom **Last update** (`date_mod`) baris ini diperbarui **pada setiap sinkronisasi yang berhasil**. Ini berlaku juga bila tidak ada nilai yang berubah, sehingga tanggal itu menunjukkan kapan data terakhir dikonfirmasi oleh Sophos. Hanya tanggal yang ditulis, tanpa baris baru di riwayat (history) Computer. Bila sinkronisasi koneksi itu gagal, tanggalnya **tidak** diperbarui, sehingga sinkronisasi yang macet terlihat dari tanggal yang menua. Perubahan nilai tetap ditulis seperti biasa dan tercatat di riwayat.
+
 Baris dihapus bila Computer tidak lagi tertaut. Baris dari **GLPI Agent tidak pernah disentuh**. Bila beberapa endpoint tertaut ke satu Computer (mesin yang di-image ulang atau di-clone), baris mengikuti endpoint yang terakhir terlihat.
 
 ### Protection package
@@ -382,12 +384,13 @@ Setelah pemasangan: buat koneksi (bagian 4), jalankan **Test connection**, aktif
 
 ## 10. Status verifikasi
 
-Versi yang didokumentasikan adalah **0.3.0** (final). Hasil verifikasi yang tercatat:
+Versi yang didokumentasikan adalah **0.3.1** (final). Hasil verifikasi yang tercatat:
 
 - Pengujian offline lulus.
 - Upgrade di staging dari 0.2.0 ke 0.3.0-rc1 dan ke 0.3.0-rc2 lulus, dengan penelusuran halaman (crawl) **PASS**.
 - Uji end-to-end di staging: dua tiket dibuat lewat kode plugin, deduplikasi dan penolakan berjalan, dan `ticketSummary` serta KRI grcbridge memberi hasil yang benar. Data uji dihapus sesudahnya.
 - Probe pengecualian di staging dengan data fiktif memberi hasil yang benar.
 - 0.3.0-rc1 dan 0.3.0-rc2 terpasang di server produksi dengan selfcheck lulus.
+- 0.3.1-rc1: upgrade di staging dari 0.3.0 lulus. Probe di staging memastikan `date_mod` hanya berubah bila koneksi berhasil sync, tanpa baris riwayat baru. Versi ini terpasang di server produksi dengan selfcheck lulus.
 
 Belum tersedia pada versi ini: kredensial organisation atau partner, halaman detail endpoint, kartu dashboard, tiket otomatis (tiket selalu dibuat manual), dan tipe item selain Computer.
