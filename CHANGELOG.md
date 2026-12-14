@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2-rc1 (unreleased)
+
+- **Shared ConfigTab r7** (suite commit `f871b21`, approved by the user): a "Plugin version" box at the top of the
+  PGN Suite settings page. `install/pgnsuite.sha256` is updated to the r7 copy.
+- **Tests on the public GitHub repo:** `shared_test.php` compares the shared files with the suite folder
+  `shared/pgnsuite`, which the public repo does not have. When that folder is absent **and** the tests run on GitHub
+  Actions, the comparison is skipped (shown as SKIP); the pin in `install/pgnsuite.sha256` is still checked.
+  Anywhere else a missing suite folder still fails, as before.
+- No change to the plugin's own code, schema, Api or pages.
+
 ## 0.3.1 (2026-12-10)
 
 The code of this release is the code of 0.3.1-rc1, unchanged. 0.3.1-rc1 was installed on the production server
