@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.3.2 (2026-12-15)
+
+The code of this release is the code of 0.3.2-rc2, unchanged. 0.3.2-rc1 was installed on the production server
+before this release. By the owner's decision, the shared suite r8 rides this ordinary release and was not installed
+on its own (0.3.2-rc2 passed the upgrade test on staging). This release ships the shared suite r8 (ConfigTab r8,
+Menu r3, AssetTab r3 and the loader; rc2, replacing the ConfigTab r7 of rc1) and the GitHub-CI skip in
+`shared_test.php` (rc1). The user manual is updated to 0.3.2.
+
+## 0.3.2-rc2 (unreleased)
+
+- **Shared suite r8** (approved by the owner on 2026-12-15; suite commit `282146f`): a small shared loader
+  (`lib/pgnsuite/load.php`) picks the **newest copy** of each shared class (ConfigTab, Menu, AssetTab) among the
+  active suite plugins, whichever plugin GLPI loads first. Until now the first plugin loaded supplied the class, so an
+  older copy could hide newer features such as the "Plugin version" box. On any problem the loader falls back to this
+  plugin's own copy, as before.
+  - Ships ConfigTab r8, Menu r3, AssetTab r3, the loader and the shared settings page byte-identical to the suite's
+    copies; `install/pgnsuite.sha256` lists all five.
+  - `setup.php` loads the three classes through the loader instead of `class_exists` + `require_once`.
+- No change to the plugin's own code, schema, Api or pages.
+
+## 0.3.2-rc1 (unreleased)
+
+- **Shared ConfigTab r7** (suite commit `f871b21`, approved by the user): a "Plugin version" box at the top of the
+  PGN Suite settings page. `install/pgnsuite.sha256` is updated to the r7 copy.
+- **Tests on the public GitHub repo:** `shared_test.php` compares the shared files with the suite folder
+  `shared/pgnsuite`, which the public repo does not have. When that folder is absent **and** the tests run on GitHub
+  Actions, the comparison is skipped (shown as SKIP); the pin in `install/pgnsuite.sha256` is still checked.
+  Anywhere else a missing suite folder still fails, as before.
+- No change to the plugin's own code, schema, Api or pages.
+
 ## 0.3.1 (2026-12-10)
 
 The code of this release is the code of 0.3.1-rc1, unchanged. 0.3.1-rc1 was installed on the production server

@@ -4,7 +4,17 @@ require __DIR__ . '/bootstrap.php';
 
 $src = (string) file_get_contents(SOPHOS_ROOT . '/setup.php');
 
-check('version is 0.3.1', preg_match("~define\('PLUGIN_SOPHOSINFO_VERSION',\s*'0\.3\.1'\)~", $src) === 1);
+check('version is 0.3.2', preg_match("~define\('PLUGIN_SOPHOSINFO_VERSION',\s*'0\.3\.2'\)~", $src) === 1);
+
+// Suite r8: the shared classes come through the shared loader (newest active copy wins), never a direct require.
+check('r8: setup.php includes the shared loader', str_contains($src, "require_once __DIR__ . '/lib/pgnsuite/load.php';"));
+foreach (['Menu', 'ConfigTab', 'AssetTab'] as $cls) {
+    check("r8: {$cls} loaded through the loader", str_contains($src, "\\GlpiPlugin\\Pgnsuite\\load('{$cls}', __DIR__);"));
+    check("r8: {$cls} not required directly", !str_contains($src, "/lib/pgnsuite/{$cls}.php"));
+}
+check('r8: the loader runs before each class is used', strpos($src, "load('Menu'") < strpos($src, 'Menu::register(')
+    && strpos($src, "load('ConfigTab'") < strpos($src, 'ConfigTab::register(')
+    && strpos($src, "load('AssetTab'") < strpos($src, 'AssetTab::register('));
 check('author is Teguh DHAMAR (charter §1)', str_contains($src, "'author'       => 'Teguh DHAMAR'"));
 check('licence GPL-3.0-or-later', str_contains($src, "'license'      => 'GPL-3.0-or-later'"));
 check('csrf_compliant', str_contains($src, "\$PLUGIN_HOOKS['csrf_compliant']['sophosinfo'] = true;"));

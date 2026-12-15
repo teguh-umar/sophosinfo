@@ -13,12 +13,17 @@ $files = [
     'AssetTab.php'          => ['lib/pgnsuite/AssetTab.php', 'AssetTab.php'],
     'ConfigTab.php'         => ['lib/pgnsuite/ConfigTab.php', 'ConfigTab.php'],
     'Menu.php'              => ['lib/pgnsuite/Menu.php', 'Menu.php'],
+    'load.php'              => ['lib/pgnsuite/load.php', 'load.php'],
     'pgnsuite.settings.php' => ['front/pgnsuite.settings.php', 'front/pgnsuite.settings.php'],
 ];
 foreach ($files as $name => [$local, $canon]) {
     $raw = @file_get_contents(SOPHOS_ROOT . '/' . $local);
     $mine = $raw === false ? null : hash('sha256', $raw);
     check("{$name}: raw bytes match the pin", $mine !== null && $mine === ($pinned[$name] ?? ''), (string) $mine);
+    if (SHARED_SKIP) {
+        echo "SKIP {$name}: matches shared/pgnsuite (GitHub CI, no suite folder; the pin above still applies)\n";
+        continue;
+    }
     check("{$name}: matches shared/pgnsuite", $mine !== null && $mine === lf_hash(SHARED . '/' . $canon));
 }
 

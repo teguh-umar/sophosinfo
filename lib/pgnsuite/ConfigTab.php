@@ -1,9 +1,26 @@
 <?php
 
 /**
- * PGN Suite — shared settings page, one entry in the Setup sidebar (revision r6).
+ * PGN Suite — shared settings page, one entry in the Setup sidebar (revision r8).
  * Its title is the customisable suite label (default "ICT Tools"), the same one the
  * Tools ICT menu uses, edited in this page's own "General" section.
+ *
+ * r8 (2026-12-15, user decision): ships with lib/pgnsuite/load.php, which loads this
+ * class, Menu and AssetTab from the active suite plugin with the newest copy instead
+ * of from whichever plugin GLPI loads first (design: docs/pgnsuite-r8-loader-design.md
+ * in the suite). The Versions section says which copy of each class is running.
+ * Otherwise unchanged; CONTRACT_VERSION stays 1.
+ *
+ * r7 (2026-12-10, user request): a "Plugin version" box at the top of every plugin's
+ * section (installed version, latest release, status, last check), and the same two
+ * columns in the "Versions" section. The latest releases come from ONE suite manifest
+ * (MANIFEST_URL, a public versions.json kept by the orchestrator at every final
+ * release), not from each plugin's repository: several suite repositories are private
+ * or publish no GitHub release. The manifest is read at most every 12 hours, only when
+ * an admin opens this page, with a short timeout and GLPI's own proxy settings. The
+ * request is a plain HTTPS GET: nothing about this GLPI is sent. "Check for new
+ * versions" (General section, on by default) turns it off for a server without
+ * Internet access. Read-only otherwise; CONTRACT_VERSION stays 1.
  *
  * r6 (2026-12-09, user request): installed versions on this page, so an admin need not
  * open Setup > Plugins. Each plugin's entry in the sub-nav shows its installed version,
@@ -29,13 +46,27 @@ use Config;
 use Html;
 use Plugin;
 use Session;
+use Toolbox;
 
 final class ConfigTab extends CommonGLPI
 {
     public const CONTRACT_VERSION = 1;
 
-    /** Revision of this shared file (r6). Shown in the "Versions" section. */
-    public const REVISION = 6;
+    /** Revision of this shared file (r8). Shown in the "Versions" section. */
+    public const REVISION = 8;
+
+    /** The suite's release manifest: {"schema":1,"plugins":{"<key>":{"version":"x.y.z"}}}. */
+    public const MANIFEST_URL = 'https://raw.githubusercontent.com/teguh-umar/pgn-glpi-suite-versions/main/versions.json';
+
+    /** Read the manifest at most this often (seconds), and retry a failed read after an hour. */
+    private const CHECK_INTERVAL = 43200;
+    private const RETRY_INTERVAL = 3600;
+
+    /** Keys in the pgnsuite config context. version_check: '0' off, anything else on. */
+    private const CHECK_KEY    = 'version_check';
+    private const MANIFEST_KEY = 'version_manifest';
+    private const CHECKED_KEY  = 'version_checked_at';
+    private const ERROR_KEY    = 'version_check_error';
 
     public const HOOK = 'pgnsuite_config_section';
 
@@ -180,6 +211,24 @@ final class ConfigTab extends CommonGLPI
             ))
             . '</div>';
         echo '</div>';
+        echo '<div class="mb-3">';
+        echo Html::hidden(self::CHECK_KEY, ['value' => '0']);
+        echo '<label class="form-check form-switch">';
+        echo sprintf(
+            '<input type="checkbox" class="form-check-input" name="%s" value="1"%s>',
+            self::CHECK_KEY,
+            self::checkEnabled() ? ' checked' : ''
+        );
+        echo '<span class="form-check-label">' . htmlescape('Check for new versions') . '</span>';
+        echo '</label>';
+        echo '<div class="form-text">'
+            . htmlescape(
+                'Reads the suite\'s list of released versions on GitHub at most every 12 hours, '
+                . 'when an admin opens this page. Nothing about this GLPI is sent. Turn it off '
+                . 'on a server without Internet access.'
+            )
+            . '</div>';
+        echo '</div>';
         echo Html::hidden('config_context', ['value' => self::CONFIG_CONTEXT]);
         echo Html::hidden('config_class', ['value' => self::class]);
         echo Html::submit(_sx('button', 'Save'), ['name' => 'update', 'class' => 'btn btn-primary']);
@@ -189,7 +238,8 @@ final class ConfigTab extends CommonGLPI
 
     /**
      * Called by core Config::prepareInputForUpdate() (config_class). Its return value
-     * is exactly what gets stored, so only "label" can be written through this form.
+     * is exactly what gets stored, so only "label" and "version_check" can be written
+     * through this form.
      * core config.form.php checks only config READ, so UPDATE is enforced here.
      * Core redirects back to the referer, which is this settings page.
      */
@@ -206,7 +256,10 @@ final class ConfigTab extends CommonGLPI
         unset($_SESSION['glpimenu']);
         $_SESSION[self::SESSION_KEY] = self::GENERAL;
 
-        return ['label' => $label];
+        return [
+            'label'         => $label,
+            self::CHECK_KEY => ($input[self::CHECK_KEY] ?? '0') === '1' ? '1' : '0',
+        ];
     }
 
     /**
@@ -284,12 +337,16 @@ final class ConfigTab extends CommonGLPI
         echo '</div></div>';
 
         echo '<div class="pgnsuite-config-body"><div class="tab-content">';
+        $latest = self::latestVersions();
         foreach ($sections as $key => $section) {
             echo sprintf(
                 '<div class="tab-pane fade%s" id="pgnsuite-%s" role="tabpanel">',
                 $key === $active ? ' show active' : '',
                 htmlescape($key)
             );
+            if (isset($installed[$key])) {
+                self::renderVersionBox($installed[$key]['version'], $latest['plugins'][$key] ?? null, $latest);
+            }
             call_user_func($section['render']);
             echo '</div>';
         }
@@ -315,31 +372,65 @@ final class ConfigTab extends CommonGLPI
             static fn(array $a, array $b): int => strcasecmp($a['name'], $b['name'])
         );
 
+        $latest = self::latestVersions();
+
         echo '<div class="card"><div class="card-body">';
         echo '<table class="table table-sm table-hover mb-2"><thead><tr>'
             . '<th>' . htmlescape(__('Plugin')) . '</th>'
             . '<th>' . htmlescape(__('Directory')) . '</th>'
             . '<th>' . htmlescape(__('Version')) . '</th>'
+            . '<th>' . htmlescape('Latest release') . '</th>'
+            . '<th>' . htmlescape(__('Status')) . '</th>'
             . '<th>ConfigTab</th>'
             . '</tr></thead><tbody>';
         foreach ($installed as $key => $plugin) {
             $revision = self::copyRevision($key);
+            $release  = $latest['plugins'][$key] ?? null;
             echo '<tr>'
                 . '<td>' . htmlescape($plugin['name']) . '</td>'
                 . '<td><code>' . htmlescape($key) . '</code></td>'
                 . '<td>' . htmlescape($plugin['version']) . '</td>'
+                . '<td>' . htmlescape($release ?? '—') . '</td>'
+                . '<td>' . self::statusBadge(self::versionStatus($plugin['version'], $release, $latest)) . '</td>'
                 . '<td>' . htmlescape($revision !== null ? 'r' . $revision : '≤ r4') . '</td>'
                 . '</tr>';
         }
         echo '</tbody></table>';
-        echo '<div class="form-text">'
-            . htmlescape(sprintf(
-                'Installed versions, as in Setup > Plugins. This page runs ConfigTab r%d; '
-                . 'a plugin with an older copy gets the current one in its next release.',
-                self::REVISION
-            ))
+        echo '<div class="form-text mb-1">' . htmlescape(self::checkSummary($latest)) . '</div>';
+        echo '<div class="form-text mb-1">'
+            . htmlescape(
+                'Installed versions, as in Setup > Plugins. '
+                . 'A plugin with an older copy gets the current one in its next release.'
+            )
             . '</div>';
+        echo '<div class="form-text">' . htmlescape(self::loadedSummary()) . '</div>';
         echo '</div></div>';
+    }
+
+    /**
+     * Which copy of each shared class runs in this request, as lib/pgnsuite/load.php
+     * recorded it, e.g. "Running: ConfigTab r8 from integrasipaman · Menu r3 from …".
+     */
+    private static function loadedSummary(): string
+    {
+        $choices = function_exists(__NAMESPACE__ . '\\loaded') ? loaded() : [];
+        $parts = [];
+        foreach (['ConfigTab', 'Menu', 'AssetTab'] as $class) {
+            $choice = $choices[$class] ?? null;
+            if (is_array($choice) && isset($choice['key'])) {
+                $parts[] = sprintf(
+                    '%s %s from %s',
+                    $class,
+                    isset($choice['revision']) ? 'r' . (int) $choice['revision'] : '(own copy, after an error)',
+                    (string) $choice['key']
+                );
+            } elseif (class_exists(__NAMESPACE__ . '\\' . $class, false)) {
+                $parts[] = $class === 'ConfigTab'
+                    ? sprintf('ConfigTab r%d loaded by a plugin without the r8 loader', self::REVISION)
+                    : $class . ' loaded by a plugin without the r8 loader';
+            }
+        }
+        return 'Running: ' . implode(' · ', $parts) . '.';
     }
 
     /**
@@ -395,6 +486,182 @@ final class ConfigTab extends CommonGLPI
         foreach ($keys as $key) {
             if (is_string($key) && isset($cache[$key])) {
                 $out[$key] = $cache[$key];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The "Plugin version" box at the top of a plugin's section.
+     *
+     * @param array{enabled: bool, plugins: array<string, string>, checked_at: string, error: string} $latest
+     */
+    private static function renderVersionBox(string $installed, ?string $release, array $latest): void
+    {
+        echo '<div class="card mb-3"><div class="card-body py-2 d-flex align-items-start gap-3">';
+        echo '<i class="ti ti-package fs-2 mt-1" aria-hidden="true"></i><div>';
+        echo '<div class="fw-bold mb-1">' . htmlescape('Plugin version') . '</div>';
+        echo '<div class="d-flex flex-wrap align-items-center gap-2">';
+        echo '<span>' . htmlescape('Installed version') . '</span>'
+            . '<span class="badge bg-blue-lt">' . htmlescape($installed !== '' ? $installed : '—') . '</span>';
+        echo '<span class="ms-2">' . htmlescape('Latest release') . '</span>'
+            . '<span class="badge bg-secondary-lt">' . htmlescape($release ?? '—') . '</span>';
+        echo self::statusBadge(self::versionStatus($installed, $release, $latest));
+        echo '</div>';
+        echo '<div class="form-text mt-1"><i class="ti ti-clock me-1" aria-hidden="true"></i>'
+            . htmlescape(self::checkSummary($latest)) . '</div>';
+        echo '</div></div></div>';
+    }
+
+    /**
+     * uptodate | update (a newer release exists) | ahead (installed is newer, e.g. a
+     * release candidate) | unknown (no manifest entry) | off (checking is turned off).
+     *
+     * @param array{enabled: bool, plugins: array<string, string>, checked_at: string, error: string} $latest
+     */
+    private static function versionStatus(string $installed, ?string $release, array $latest): string
+    {
+        if (!$latest['enabled']) {
+            return 'off';
+        }
+        if ($release === null || $installed === '') {
+            return 'unknown';
+        }
+        $cmp = version_compare(self::normalizeVersion($installed), self::normalizeVersion($release));
+        return $cmp === 0 ? 'uptodate' : ($cmp < 0 ? 'update' : 'ahead');
+    }
+
+    /** "v1.2.3" and "1.2.3" compare equal; PHP's version_compare orders "-rcN" before the final. */
+    private static function normalizeVersion(string $version): string
+    {
+        return ltrim(trim($version), 'vV');
+    }
+
+    private static function statusBadge(string $status): string
+    {
+        [$class, $icon, $label] = match ($status) {
+            'uptodate' => ['bg-green-lt', 'ti-circle-check', 'Up to date'],
+            'update'   => ['bg-orange-lt', 'ti-arrow-up-circle', 'Update available'],
+            'ahead'    => ['bg-azure-lt', 'ti-flask', 'Newer than the latest release'],
+            'off'      => ['bg-secondary-lt', 'ti-circle-off', 'Not checked'],
+            default    => ['bg-secondary-lt', 'ti-help-circle', 'Unknown'],
+        };
+        return sprintf(
+            '<span class="badge %s"><i class="ti %s me-1" aria-hidden="true"></i>%s</span>',
+            $class,
+            $icon,
+            htmlescape($label)
+        );
+    }
+
+    /**
+     * @param array{enabled: bool, plugins: array<string, string>, checked_at: string, error: string} $latest
+     */
+    private static function checkSummary(array $latest): string
+    {
+        if (!$latest['enabled']) {
+            return 'Checking for new versions is turned off (General section).';
+        }
+        $when = $latest['checked_at'] !== ''
+            ? sprintf('Last checked: %s', Html::convDateTime($latest['checked_at']))
+            : 'Not checked yet';
+        if ($latest['error'] !== '') {
+            return sprintf('%s. The last check failed (%s); it is retried within an hour.', $when, $latest['error']);
+        }
+        return $when . ' (checked again every 12 hours).';
+    }
+
+    private static function checkEnabled(): bool
+    {
+        $value = Config::getConfigurationValues(self::CONFIG_CONTEXT, [self::CHECK_KEY])[self::CHECK_KEY] ?? '1';
+        return (string) $value !== '0';
+    }
+
+    /**
+     * The latest released version per plugin key, from the cached manifest. Re-reads the
+     * manifest when the cache is older than CHECK_INTERVAL (RETRY_INTERVAL after a failure).
+     * Once per request.
+     *
+     * @return array{enabled: bool, plugins: array<string, string>, checked_at: string, error: string}
+     */
+    private static function latestVersions(): array
+    {
+        static $result = null;
+        if ($result !== null) {
+            return $result;
+        }
+        $enabled = self::checkEnabled();
+        $stored  = Config::getConfigurationValues(
+            self::CONFIG_CONTEXT,
+            [self::MANIFEST_KEY, self::CHECKED_KEY, self::ERROR_KEY]
+        );
+        $plugins = self::parseManifest((string) ($stored[self::MANIFEST_KEY] ?? '')) ?? [];
+        $checked = (string) ($stored[self::CHECKED_KEY] ?? '');
+        $error   = (string) ($stored[self::ERROR_KEY] ?? '');
+
+        if ($enabled) {
+            $age  = $checked !== '' ? time() - (int) strtotime($checked) : PHP_INT_MAX;
+            $wait = $error !== '' ? self::RETRY_INTERVAL : self::CHECK_INTERVAL;
+            if ($age >= $wait) {
+                [$fresh, $error] = self::fetchManifest();
+                $checked = date('Y-m-d H:i:s');
+                $values  = [self::CHECKED_KEY => $checked, self::ERROR_KEY => $error];
+                if ($fresh !== null) {
+                    $plugins = $fresh;
+                    $values[self::MANIFEST_KEY] = json_encode(['schema' => 1, 'plugins' => array_map(
+                        static fn(string $v): array => ['version' => $v],
+                        $fresh
+                    )]);
+                }
+                Config::setConfigurationValues(self::CONFIG_CONTEXT, $values);
+            }
+        }
+
+        return $result = ['enabled' => $enabled, 'plugins' => $plugins, 'checked_at' => $checked, 'error' => $error];
+    }
+
+    /**
+     * One HTTPS GET of MANIFEST_URL through GLPI's curl helper (proxy settings included).
+     *
+     * @return array{0: array<string, string>|null, 1: string} [versions or null, error text]
+     */
+    private static function fetchManifest(): array
+    {
+        $msgerr = '';
+        $body = Toolbox::callCurl(self::MANIFEST_URL, [
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT        => 5,
+        ], $msgerr);
+        if (!is_string($body) || $body === '') {
+            return [null, mb_substr($msgerr !== '' ? (string) $msgerr : 'no answer', 0, 200)];
+        }
+        $plugins = self::parseManifest($body);
+        return $plugins === null ? [null, 'unreadable version list'] : [$plugins, ''];
+    }
+
+    /**
+     * PURE. {"schema":1,"plugins":{"<key>":{"version":"x.y.z"}}} -> [key => version].
+     * Unknown keys and malformed entries are skipped; a wrong shape gives null.
+     *
+     * @return array<string, string>|null
+     */
+    private static function parseManifest(string $json): ?array
+    {
+        if ($json === '') {
+            return null;
+        }
+        $data = json_decode($json, true);
+        if (!is_array($data) || ($data['schema'] ?? null) !== 1 || !is_array($data['plugins'] ?? null)) {
+            return null;
+        }
+        $out = [];
+        foreach ($data['plugins'] as $key => $entry) {
+            $version = is_array($entry) ? ($entry['version'] ?? null) : null;
+            if (
+                is_string($key) && preg_match('/^[a-z0-9]+$/', $key) === 1
+                && is_string($version) && preg_match('/^[vV]?[0-9][0-9A-Za-z.\-+]{0,31}$/', $version) === 1
+            ) {
+                $out[$key] = $version;
             }
         }
         return $out;

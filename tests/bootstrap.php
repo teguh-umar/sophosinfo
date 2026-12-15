@@ -16,8 +16,11 @@ set_error_handler(static function (int $no, string $str, string $file, int $line
 define('SOPHOS_ROOT', dirname(__DIR__));
 
 // Suite shared files: an absent dir must make byte-identity checks FAIL, never skip.
+// One exception: the public GitHub repo's CI, which has no suite folder (GITHUB_ACTIONS=true and the dir absent).
+// There the pin (install/pgnsuite.sha256) still guards the bytes; the comparison with shared/ is skipped.
 $__shared = realpath(SOPHOS_ROOT . '/../../shared/pgnsuite');
 define('SHARED', $__shared !== false ? $__shared : SOPHOS_ROOT . '/../../shared/pgnsuite');
+define('SHARED_SKIP', $__shared === false && getenv('GITHUB_ACTIONS') === 'true');
 
 /** LF-normalised sha256 of a file, or null when unreadable. */
 function lf_hash(string $path): ?string
