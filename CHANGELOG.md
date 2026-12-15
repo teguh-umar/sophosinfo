@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.2-rc2 (unreleased)
+
+- **Shared suite r8** (approved by the owner on 2026-12-15; suite commit `282146f`): a small shared loader
+  (`lib/pgnsuite/load.php`) picks the **newest copy** of each shared class (ConfigTab, Menu, AssetTab) among the
+  active suite plugins, whichever plugin GLPI loads first. Until now the first plugin loaded supplied the class, so an
+  older copy could hide newer features such as the "Plugin version" box. On any problem the loader falls back to this
+  plugin's own copy, as before.
+  - Ships ConfigTab r8, Menu r3, AssetTab r3, the loader and the shared settings page byte-identical to the suite's
+    copies; `install/pgnsuite.sha256` lists all five.
+  - `setup.php` loads the three classes through the loader instead of `class_exists` + `require_once`.
+- No change to the plugin's own code, schema, Api or pages.
+
 ## 0.3.2-rc1 (unreleased)
 
 - **Shared ConfigTab r7** (suite commit `f871b21`, approved by the user): a "Plugin version" box at the top of the

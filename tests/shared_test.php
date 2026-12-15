@@ -13,6 +13,7 @@ $files = [
     'AssetTab.php'          => ['lib/pgnsuite/AssetTab.php', 'AssetTab.php'],
     'ConfigTab.php'         => ['lib/pgnsuite/ConfigTab.php', 'ConfigTab.php'],
     'Menu.php'              => ['lib/pgnsuite/Menu.php', 'Menu.php'],
+    'load.php'              => ['lib/pgnsuite/load.php', 'load.php'],
     'pgnsuite.settings.php' => ['front/pgnsuite.settings.php', 'front/pgnsuite.settings.php'],
 ];
 foreach ($files as $name => [$local, $canon]) {
