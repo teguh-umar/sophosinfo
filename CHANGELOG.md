@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2 (2026-12-15)
+
+The code of this release is the code of 0.3.2-rc2, unchanged. 0.3.2-rc1 was installed on the production server
+before this release. By the owner's decision, the shared suite r8 rides this ordinary release and was not installed
+on its own (0.3.2-rc2 passed the upgrade test on staging). This release ships the shared suite r8 (ConfigTab r8,
+Menu r3, AssetTab r3 and the loader; rc2, replacing the ConfigTab r7 of rc1) and the GitHub-CI skip in
+`shared_test.php` (rc1). The user manual is updated to 0.3.2.
+
 ## 0.3.2-rc2 (unreleased)
 
 - **Shared suite r8** (approved by the owner on 2026-12-15; suite commit `282146f`): a small shared loader

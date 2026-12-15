@@ -1,6 +1,6 @@
 # Sophos Info (`sophosinfo`) - Manual Penggunaan
 
-> Versi didokumentasikan: **0.3.1** · Status plugin: **0.3.1 (final)** · Disusun: 2026-12-10
+> Versi didokumentasikan: **0.3.2** · Status plugin: **0.3.2 (final)** · Disusun: 2026-12-15
 
 ## 1. Ringkasan
 
@@ -384,7 +384,7 @@ Setelah pemasangan: buat koneksi (bagian 4), jalankan **Test connection**, aktif
 
 ## 10. Status verifikasi
 
-Versi yang didokumentasikan adalah **0.3.1** (final). Hasil verifikasi yang tercatat:
+Versi yang didokumentasikan adalah **0.3.2** (final). Hasil verifikasi yang tercatat:
 
 - Pengujian offline lulus.
 - Upgrade di staging dari 0.2.0 ke 0.3.0-rc1 dan ke 0.3.0-rc2 lulus, dengan penelusuran halaman (crawl) **PASS**.
@@ -392,5 +392,6 @@ Versi yang didokumentasikan adalah **0.3.1** (final). Hasil verifikasi yang terc
 - Probe pengecualian di staging dengan data fiktif memberi hasil yang benar.
 - 0.3.0-rc1 dan 0.3.0-rc2 terpasang di server produksi dengan selfcheck lulus.
 - 0.3.1-rc1: upgrade di staging dari 0.3.0 lulus. Probe di staging memastikan `date_mod` hanya berubah bila koneksi berhasil sync, tanpa baris riwayat baru. Versi ini terpasang di server produksi dengan selfcheck lulus.
+- 0.3.2-rc1 (kode bersama suite ConfigTab r7) dan 0.3.2-rc2 (pemuat kode bersama suite r8): upgrade di staging lulus, dengan crawl **PASS**. 0.3.2-rc1 terpasang di server produksi. 0.3.2 tidak mengubah kode, skema, atau Api plugin ini; perubahannya ada di kode bersama suite (kotak "Plugin version" di halaman pengaturan PGN Suite).
 
 Belum tersedia pada versi ini: kredensial organisation atau partner, halaman detail endpoint, kartu dashboard, tiket otomatis (tiket selalu dibuat manual), dan tipe item selain Computer.
