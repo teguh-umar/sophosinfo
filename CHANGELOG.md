@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.3 (2026-12-15)
+
+The code of this release is the code of 0.3.3-rc1, unchanged (0.3.3-rc1 passed the upgrade test from 0.3.2 on
+staging). This release ships the shared suite r9 (ConfigTab r9 and the shared settings page; Menu r3, AssetTab r3
+and the loader unchanged), the `nosemgrep` marker with its reason on the outgoing call in `src/Sophos/Client.php`,
+and the test that pins its URL safety argument. The user manual is updated to 0.3.3.
+
 ## 0.3.3-rc1 (unreleased)
 
 - **Shared suite r9** (suite commit `6d07832`, cleared by the orchestrator): ConfigTab r9 fetches the suite manifest

@@ -4,7 +4,7 @@ require __DIR__ . '/bootstrap.php';
 
 $src = (string) file_get_contents(SOPHOS_ROOT . '/setup.php');
 
-check('version is 0.3.3-rc1', preg_match("~define\('PLUGIN_SOPHOSINFO_VERSION',\s*'0\.3\.3-rc1'\)~", $src) === 1);
+check('version is 0.3.3', preg_match("~define\('PLUGIN_SOPHOSINFO_VERSION',\s*'0\.3\.3'\)~", $src) === 1);
 
 // Suite r8: the shared classes come through the shared loader (newest active copy wins), never a direct require.
 check('r8: setup.php includes the shared loader', str_contains($src, "require_once __DIR__ . '/lib/pgnsuite/load.php';"));
