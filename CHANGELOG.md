@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.3-rc1 (unreleased)
+
+- **Shared suite r9** (suite commit `6d07832`, cleared by the orchestrator): ConfigTab r9 fetches the suite manifest
+  only if GLPI's server-side URL allowlist accepts it, and the shared settings page checks the login first. The
+  sub-nav shows plugin names only. Menu r3, AssetTab r3 and the loader are unchanged. `install/pgnsuite.sha256` is
+  updated to the r9 copy.
+- **Security scan:** the outgoing call in `src/Sophos/Client.php` carries a `nosemgrep` marker for the rule
+  `glpi-outgoing-http-without-url-allowlist`, with its reason. The call passes `true` as GLPI's URL safety check,
+  so the finding is a false positive (reported upstream as parime/glpi-plugin-security#71). A new test in
+  `tests/client_test.php` fails if that argument stops being the literal `true`.
+- **Repository:** the suite CI files (`.github/`) are now kept in the repository too. They are not part of the zip.
+- No change to the plugin's own behaviour, schema, Api or pages.
+
 ## 0.3.2 (2026-12-15)
 
 The code of this release is the code of 0.3.2-rc2, unchanged. 0.3.2-rc1 was installed on the production server

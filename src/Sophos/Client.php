@@ -340,7 +340,8 @@ final class Client
             $opts[CURLOPT_POST] = true;
             $opts[CURLOPT_POSTFIELDS] = (string) $body;
         }
-        $text = \Toolbox::callCurl($url, $opts, $msgerr, $curlError, true, $info);
+        // 5th argument true = GLPI checks the URL with isUrlSafe() in doCallCurl (GLPI 11.0.13 Toolbox.php:1478); pinned by tests/client_test.php.
+        $text = \Toolbox::callCurl($url, $opts, $msgerr, $curlError, true, $info); // nosemgrep: glpi-outgoing-http-without-url-allowlist
         return [
             'status' => (int) ($info['http_code'] ?? 0),
             'body'   => (string) $text,

@@ -60,6 +60,10 @@ check('url refuses a host that is not Sophos Central', throws(fn () => Client::u
 check('url encodes the page key', str_contains(Client::url(T_REGION, '/common/v1/alerts', ['pageFromKey' => 'a b&c=d']), 'pageFromKey=a%20b%26c%3Dd'));
 $src = (string) file_get_contents(SOPHOS_ROOT . '/src/Sophos/Client.php');
 check('no tamper-protection call anywhere in the client', !preg_match('~[\'"]/[^\'"]*tamper~i', $src));
+// The nosemgrep on the callCurl line rests on the 5th argument staying the literal true (GLPI's URL safety check).
+check('callCurl runs once, with GLPI\'s URL safety check on (5th argument literal true)',
+    preg_match_all('~\\\\Toolbox::callCurl\(~', $src) === 1
+    && preg_match('~\\\\Toolbox::callCurl\(\$url, \$opts, \$msgerr, \$curlError, true, \$info\);~', $src) === 1);
 $named = [];
 foreach (['src', 'front', 'templates', 'tools'] as $dir) {
     if (!is_dir(SOPHOS_ROOT . '/' . $dir)) {
